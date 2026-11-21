@@ -19,10 +19,11 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
 
-      # WeasyPrint (the cookbook PDF) needs Pango; with it, the test that
-      # builds a real PDF runs too
+      # WeasyPrint (the cookbook PDF) needs Pango, and HarfBuzz-Subset to
+      # shrink the fonts it embeds; with them, the test that builds a real
+      # PDF runs too
       - name: Install WeasyPrint's system libraries
-        run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0
+        run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
 
       - name: Install the site's packages and the test tools
         run: pip install -r requirements-dev.txt
