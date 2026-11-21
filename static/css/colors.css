@@ -16,9 +16,12 @@
   --light-brown: #8a6d3b;       /* small-caps headings, step numbers, ornaments on paper (4.9:1; on white only) */
 
   /* Accents */
-  --terracotta: #a14a28;        /* links, main buttons, recipe card titles (6.0:1) */
+  --terracotta: #a14a28;        /* main buttons, recipe card titles (6.0:1) */
   --terracotta-dark: #8a3f20;   /* ...when pointed at (7.5:1) */
-  --gold: #d8b25a;              /* rules and highlights; dark text on it (9:1), never white */
+  --teal: #1f6f78;              /* the cool pop on screen: links, icons, step numbers (5.8:1) */
+  --teal-dark: #164f56;         /* ...links when pointed at (8.9:1) */
+  --marigold: #e8a317;          /* the warm pop on screen: line under the menu, bars; dark text on it (7.3:1), never white */
+  --gold: #d8b25a;              /* rules and highlights on paper; dark text on it (9:1), never white */
   --sage: #58764c;              /* "add", success, green tags (5.1:1) */
   --brick: #b02a2a;             /* "remove", Delete, errors, red tags (6.5:1) */
 

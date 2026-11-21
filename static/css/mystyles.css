@@ -1,10 +1,11 @@
 /* Colors: named ones only, from colors.css (the site's one set of colors) */
 
-/* Menu bar (its color is also the phone's title bar color: base.html, app.py) */
-.site-navbar { background: var(--espresso); border-bottom: 3px solid var(--gold); }
+/* Menu bar (its color is also the phone's title bar color: base.html, app.py),
+   with a marigold line under it */
+.site-navbar { background: var(--espresso); border-bottom: 4px solid var(--marigold); }
 
 h1, h2, h3, .h1, .h2, .h3, .card-header { color: var(--brown); }
-.jumbotron { background: var(--parchment); border: 1px solid var(--tan); }
+.jumbotron { background: var(--parchment); border: 1px solid var(--tan); border-left: 6px solid var(--marigold); }
 .card { border-color: var(--tan); }
 .card-header { background: var(--parchment-light); border-bottom-color: var(--tan); font-weight: 600; }
 .form-control, .custom-select { border-color: var(--box-edge); }
@@ -18,7 +19,7 @@ h1, h2, h3, .h1, .h2, .h3, .card-header { color: var(--brown); }
 .text-danger { color: var(--brick) !important; }
 .table-striped tbody tr:nth-of-type(odd) { background: var(--gold-wash); }
 .dropdown-item:active, .dropdown-item.active { background: var(--terracotta); color: #fff; }
-.text-primary { color: var(--terracotta) !important; }
+.text-primary { color: var(--teal) !important; }
 hr { border-top-color: var(--tan); }
 
 /* The "Purple" tag color (Bootstrap has no purple badge) */
@@ -29,6 +30,21 @@ hr { border-top-color: var(--tan); }
 
 .card-body .btn {
   width: 150px; /* Set a fixed width */
+}
+
+/* Recipe Categories: the "move recipes to..." list is the same width on every
+   row (a list is otherwise as wide as its longest name, and each row leaves
+   out its own), so the remove buttons line up */
+.form-inline .move-to {                 /* beats Bootstrap's .form-inline .form-control { width: auto } */
+  display: inline-block;
+  width: 11rem;
+  height: calc(1.5em + .5rem + 2px);    /* a small box's height, for the empty space on rows without one */
+  flex: none;
+}
+
+/* Recipe page: step numbers in teal (on paper they're light brown: @media print) */
+@media screen {
+  ol.steps li::marker { color: var(--teal); font-weight: bold; }
 }
 
 /* Recipe page: steps tapped as done while cooking */
@@ -151,10 +167,15 @@ ol.steps li.heading:first-child { margin-top: 0; }
 .recipe-story {
   white-space: pre-line;           /* keep the writer's line breaks */
   font-style: italic;
-  border-left: 4px solid var(--gold);
-  background: var(--parchment-light);
-  padding: 0.6rem 1rem;
-  margin: 0.5rem 0 1.2rem;
+}
+/* On screen only: on paper the story has its own thin gold bar (@media print) */
+@media screen {
+  .recipe-story {
+    border-left: 4px solid var(--marigold);
+    background: var(--parchment-light);
+    padding: 0.6rem 1rem;
+    margin: 0.5rem 0 1.2rem;
+  }
 }
 .comment-text { white-space: pre-line; }
 .comment-actions summary { cursor: pointer; display: inline; }
@@ -197,9 +218,12 @@ label.ingredient input { margin-right: 8px; }
 .badge-dark      { background-color: var(--espresso); color: #fff; }
 .navbar-dark .navbar-nav .nav-link { color: var(--menu-link); }
 
-/* Links and main buttons in terracotta: 6:1 on white (WCAG AA needs 4.5) */
-a, .btn-link { color: var(--terracotta); }
-a:hover, .btn-link:hover { color: var(--terracotta-dark); }
+/* Links in teal, the cool pop against all the warm browns (5.8:1 on white;
+   WCAG AA needs 4.5); main buttons in terracotta */
+a, .btn-link { color: var(--teal); }
+a:hover, .btn-link:hover { color: var(--teal-dark); }
+/* Icons in headings (Recently Added, Tags, Comments...) */
+h2 > .fa-solid, h2 > .fa-regular { color: var(--teal); }
 .btn-primary { background-color: var(--terracotta); border-color: var(--terracotta); }
 .btn-primary:hover, .btn-primary:focus, .btn-primary:active {
   background-color: var(--terracotta-dark) !important;
@@ -223,7 +247,7 @@ a:hover, .btn-link:hover { color: var(--terracotta-dark); }
 .btn-success { background-color: var(--sage); border-color: var(--sage); color: #fff; }
 .btn-danger { background-color: var(--brick); border-color: var(--brick); color: #fff; }
 .btn-success:hover, .btn-danger:hover { filter: brightness(.88); color: #fff; }
-.btn-warning { background-color: var(--gold); border-color: var(--gold); color: var(--text); }
+.btn-warning { background-color: var(--marigold); border-color: var(--marigold); color: var(--text); }
 .btn-warning:hover { filter: brightness(.94); color: var(--text); }
 
 /* Recipe editor: section heading lines ("Frosting") */
@@ -243,7 +267,7 @@ a:hover, .btn-link:hover { color: var(--terracotta-dark); }
 /* Recipe editor: numbered steps, matching the recipe page (headings aren't counted) */
 .directions-list { counter-reset: step; }
 .directions-list .entry:not(.is-heading) { counter-increment: step; }
-.directions-list .step-number { min-width: 2.4em; justify-content: center; }
+.directions-list .step-number { min-width: 2.4em; justify-content: center; color: var(--teal); font-weight: 600; }
 .directions-list .step-number::before { content: counter(step); }
 .entry.is-heading .step-label { display: none; }
 

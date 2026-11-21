@@ -118,7 +118,11 @@ def contrast(a, b):
 
 # (text color, background, what it is, needed): text 4.5:1, box and button edges 3:1
 PAIRS = [
-    ("terracotta", "white", "links", 4.5),
+    ("teal", "white", "links", 4.5),
+    ("teal", "parchment-light", "step numbers in the editor", 4.5),
+    ("teal-dark", "white", "links when pointed at", 4.5),
+    ("text", "marigold", "the Screen-on button", 4.5),
+    ("terracotta", "white", "terracotta text (recipe card titles)", 4.5),
     ("white", "terracotta", "Save and other main buttons", 4.5),
     ("white", "terracotta-dark", "main buttons when pointed at", 4.5),
     ("brown", "white", "headings", 4.5),

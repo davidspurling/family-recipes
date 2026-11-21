@@ -49,12 +49,15 @@
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="action" value="remove">
                   <input type="hidden" name="name" value="{{ name }}">
+                  {# same width on every row, so the remove buttons line up #}
                   {% if count %}
-                  <select name="move_to" class="form-control form-control-sm mr-1" required
+                  <select name="move_to" class="form-control form-control-sm mr-1 move-to" required
                           aria-label="Move {{ name }}'s recipes to">
                      <option value="">move recipes to...</option>
                      {% for other, _ in rows if other != name %}<option>{{ other }}</option>{% endfor %}
                   </select>
+                  {% else %}
+                  <span class="mr-1 move-to" aria-hidden="true"></span>
                   {% endif %}
                   <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove {{ name }}"
                           aria-label="Remove {{ name }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
