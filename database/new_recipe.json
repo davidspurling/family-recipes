@@ -1,0 +1,32 @@
+{
+   "author": "",
+   "cookTime": "",
+   "dateCreated": "",
+   "dateModified": "",
+   "datePublished": "",
+   "description": "",
+   "image": "",
+   "name": "",
+   "nutrition": {
+      "calories": "",
+      "carbohydrateContent": "",
+      "cholesterolContent": "",
+      "fatContent": "",
+      "fiberContent": "",
+      "proteinContent": "",
+      "saturatedFatContent": "",
+      "servingSize": "",
+      "sodiumContent": "",
+      "sugarContent": "",
+      "transFatContent": "",
+      "unsaturatedFat": ""
+   },
+   "prepTime": "",
+   "recipeCategory": "",
+   "recipeCuisine": "",
+   "recipeIngredient": [""],
+   "recipeInstruction": [""],
+   "recipeYield": "",
+   "totalTime": "",
+   "uuid": ""
+}

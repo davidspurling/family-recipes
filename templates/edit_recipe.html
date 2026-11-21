@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container">
+
+      <!-- <form id="editForm" role="form" class="form-horizontal" on_submit="return checkName()" action="{{ url_for('save_recipe') }}" method="post"> -->
+      <form id="editForm" role="form" class="form-horizontal" action="{{ url_for('save_recipe') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+         <h1 class="h2">Edit Recipe</h1>
+
+      <input type='hidden' name='uuid' class='form-control' value = '{{ recipe.uuid }}'>
+
+      <!-- Name/Category -->
+      <div class="form-group">
+         
+         <div class="row">
+            <div class="col form-group">
+               <h2 class="h6"><label for="recipe_name" class="m-0">Recipe Name</label></h2>
+               <input type='text' id="recipe_name" name="recipe_name" class="form-control" placeholder="Recipe Name" required value = "{{ recipe.name }}">
+            </div>
+            <div class="col form-group">
+               <h2 class="h6"><label for="category" class="m-0">Category</label></h2>
+               {% set chosen = listed_category(recipe.recipeCategory, categories) %}
+               <select name="category" id="category" class="form-control" required
+                       {% if recipe.recipeCategory and not chosen %}aria-describedby="category_note"{% endif %}>
+                  <option value="">Choose a category...</option>
+                   {% for item in categories %}
+                      <option value='{{ item }}'{% if item == chosen %} selected{% endif %}>{{ item }}</option>
+                   {% endfor %}
+               </select>
+               {% if recipe.recipeCategory and not chosen %}
+               <small id="category_note" class="form-text text-danger">
+                  This recipe's category, &ldquo;{{ recipe.recipeCategory }}&rdquo;, isn't one of this site's - pick one of yours.
+               </small>
+               {% endif %}
+            </div>
+         </div>
+
+         <!--  Author -->
+         <div class="form-group">
+            <div class="col">
+                 <input type="hidden" name="author" class="form-control" placeholder="Author" required value = "{{ recipe.author }}">
+            </div>
+         </div>
+
+         <!-- Family story: where the recipe came from, memories, tips -->
+         <div class="form-group">
+            <h2 class="h6">Story <small class="text-muted">(optional - where it came from, memories, tips)</small></h2>
+            <textarea name="story" class="form-control" rows="3" maxlength="4000"
+                      placeholder="e.g. From Grandma Jean, 1970s. She made this every Christmas Eve - the secret is the extra nutmeg.">{{ recipe.story or '' }}</textarea>
+         </div>
+      </div>
+
+      {# One ingredient or direction line, with its buttons. A section heading
+         ("Frosting") is shown without its *** marks and flagged in the hidden
+         field; saving writes the marks (helpers/recipe_lines.py). #}
+      {% macro line(kind, text, placeholder) %}
+         {% set head = is_heading(text) %}
+         <div class="entry input-group mb-2{% if head %} is-heading{% endif %}">
+            <div class="input-group-prepend heading-label"><span class="input-group-text">Section</span></div>
+            {% if kind == 'directions' %}
+            {# the step's number, counted in CSS so it follows adds, removes and headings #}
+            <div class="input-group-prepend step-label" aria-hidden="true"><span class="input-group-text step-number"></span></div>
+            {% endif %}
+            {% if kind == 'ingred' %}
+            <input type="text" name="ingred[]" class="form-control" aria-label="Ingredient"
+                   value="{{ heading_text(text) if head else text }}"
+                   data-placeholder="{{ placeholder }}" placeholder="{{ 'Section name, e.g. Frosting' if head else placeholder }}">
+            {% else %}
+            <textarea name="directions[]" class="form-control" aria-label="Step"
+                      data-placeholder="{{ placeholder }}" placeholder="{{ 'Section name, e.g. Frosting' if head else placeholder }}">{{ heading_text(text) if head else text }}</textarea>
+            {% endif %}
+            <input type="hidden" name="{{ kind }}_heading[]" class="heading-flag" value="{{ '1' if head else '0' }}">
+
+            <div class="input-group-append">
+               <button class="btn btn-line btn-heading" type="button" aria-pressed="{{ 'true' if head else 'false' }}"
+                       title="Make this line a section heading, e.g. Frosting" aria-label="Section heading">
+                  <i class="fa-solid fa-heading"></i>
+               </button>
+            </div>
+            <div class="input-group-append">
+               <button class="btn btn-line btn-add" type="button" aria-label="Add a line below" title="Add a line below">
+                  <i class="fa fa-plus"></i>
+               </button>
+            </div>
+            <div class="input-group-append">
+               <button class="btn btn-line btn-remove" type="button" aria-label="Remove this line" title="Remove this line">
+                  <i class="fa fa-minus"></i>
+               </button>
+            </div>
+         </div>
+      {% endmacro %}
+
+      <!--  Ingredients  -->
+      <div class="controls form-group">
+         <h2 class="h6">Ingredients</h2>
+         <small class="form-text text-muted mt-n1 mb-2">
+            Recipe in parts? The <i class="fa-solid fa-heading" aria-hidden="true"></i> button makes a line a
+            section heading, e.g. &ldquo;Frosting&rdquo;.
+         </small>
+         {% for ingredient in recipe.recipeIngredient %}
+            {{ line('ingred', ingredient, '1 tsp salt') }}
+         {% else %}
+            {{ line('ingred', '', '1 tsp salt') }}
+         {% endfor %}
+      </div>
+
+      <!-- Directions -->
+      <div class="controls form-group directions-list">
+         <h2 class="h6">Directions</h2>
+         {% for instruction in recipe.recipeInstruction %}
+            {{ line('directions', instruction, 'Type something') }}
+         {% else %}
+            {{ line('directions', '', 'Type something') }}
+         {% endfor %}
+      </div>
+
+      <!-- Delete on the left, away from Save; Cancel and Save on the right. The
+           bar stays at the bottom of the screen while scrolling a long recipe. -->
+      <div class="edit-actions">
+         {# A recipe that hasn't been saved yet (new or imported) has no page to
+            go back to and nothing to delete #}
+         {% if saved %}
+         <button type="submit" form="deleteForm" class="btn btn-outline-danger">Delete</button>
+         <a href="{{ url_for('view', recipe_id=recipe.uuid) }}" class="btn btn-link ml-auto" role="button">Cancel</a>
+         {% else %}
+         <a href="{{ url_for('cancel_recipe', imported=1) if imported else url_for('cancel_recipe') }}" class="btn btn-link ml-auto" role="button">Cancel</a>
+         {% endif %}
+         <button type="submit" class="btn btn-primary px-4">Save</button>
+      </div>
+
+      </form>
+
+      <!-- Delete form (separate: forms can't be nested; the button above submits it) -->
+      <form id="deleteForm" action="{{ url_for('delete_recipe') }}" method="post" onsubmit="return confirm('Delete this recipe?')">
+         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+         <input type="hidden" name="recipe_id" value="{{ recipe.uuid }}">
+      </form>
+
+   </div><!--/.container-->
+
+   <!-- deferred so it runs after jQuery (also deferred, in base.html) -->
+   <script defer src="{{ url_for('static', filename='js/edit_recipe.js') }}"></script>
+{% endblock %}
+

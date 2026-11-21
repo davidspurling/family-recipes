@@ -1,0 +1,49 @@
+# Deploy settings with account details (template: windows/deploy.config.example.psd1)
+deploy.config.psd1
+
+# Local copy of the live database (personal data - recipes and user logins)
+local_data/
+
+# SSH keys, in case one is ever copied into the project
+*.ppk
+*.pem
+id_*
+
+# Secrets and local environment
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+my_env/
+
+# Logs
+logs/
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Claude Code: local settings, and its notes on this project (kept out of the public repo)
+.claude/settings.local.json
+CLAUDE.md
+
+# Local build tool (WeasyPrint for the cookbook PDF) and the PC-built cookbook
+tools/
+static/cookbook.pdf
+
+# Site data folder (database, logs, secret key, settings.toml)
+data/
+
+# Demo site with made-up recipes (scripts/make_demo_site.py makes it)
+demo_data/
+
+# This server's settings (paths on the host) - copy server.env.example
+server.env

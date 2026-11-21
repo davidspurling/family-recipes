@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container" style="max-width: 760px">
+      <h1 class="h3 mb-1">Download Everything</h1>
+      <p class="text-muted">
+         Every recipe in one ZIP file, to keep somewhere safe - so the family still has its recipes
+         if this site ever goes away.
+      </p>
+
+      <div class="card mb-3">
+         <div class="card-body">
+            <h2 class="h5">What's in it</h2>
+            <ul class="mb-3">
+               <li>
+                  All {{ recipe_count }} recipe{{ '' if recipe_count == 1 else 's' }}, with their tags and comments,
+                  in <strong>schema.org Recipe</strong> format: the standard format recipe websites and apps
+                  use, so other recipe apps can import them. It's plain text that any text editor can open.
+               </li>
+               {% if cookbook_built %}
+               <li>
+                  The printable cookbook (PDF), as built {{ cookbook_built|when }}.
+                  <a href="{{ url_for('cookbook_settings_page') }}">Rebuild it first</a> if recipes have changed since.
+               </li>
+               {% else %}
+               <li class="text-muted">
+                  No printable cookbook yet - <a href="{{ url_for('cookbook_settings_page') }}">build one</a>
+                  first to include it.
+               </li>
+               {% endif %}
+            </ul>
+            <p class="small text-muted">
+               People are shown by name only. User accounts, email addresses and passwords are left out.
+            </p>
+            <a class="btn btn-primary" href="{{ url_for('download_everything_zip') }}">
+               <i class="fa-solid fa-download"></i> Download
+            </a>
+         </div>
+      </div>
+   </div>
+{% endblock %}

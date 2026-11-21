@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+   <meta charset="utf-8">
+   <title>{{ title }}</title>
+   <link rel="stylesheet" href="{{ colors_href }}">
+   <link rel="stylesheet" href="{{ css_href }}">
+</head>
+<body>
+
+   <!-- Title page -->
+   <section class="front title-page">
+      <div class="title-block">
+         <h1>{{ title }}</h1>
+         {% if subtitle %}<p class="subtitle">{{ subtitle }}</p>{% endif %}
+         <p class="ornament">&#10087;</p>
+         {% if dedication %}<p class="dedication">{{ dedication }}</p>{% endif %}
+      </div>
+      <p class="edition">{{ recipe_count }} recipes &middot; {{ year }}</p>
+   </section>
+
+   <!-- Contents -->
+   <section class="front contents">
+      <h1>Contents</h1>
+      <div class="toc">
+         {% for section in sections %}
+         <div class="toc-section">
+            <a class="toc-category" href="#{{ section.anchor }}">{{ section.name }}</a>
+            <ul>
+               {% for recipe in section.recipes %}
+               <li><a href="#{{ recipe.anchor }}">{{ recipe.name }}</a></li>
+               {% endfor %}
+            </ul>
+         </div>
+         {% endfor %}
+      </div>
+   </section>
+
+   <!-- One section per category -->
+   {% for section in sections %}
+   <section class="divider" id="{{ section.anchor }}">
+      <p class="ornament">&#10087;</p>
+      <h1 class="category">{{ section.name }}</h1>
+      <p class="count">{{ section.recipes|length }} recipe{{ '' if section.recipes|length == 1 else 's' }}</p>
+   </section>
+
+   <section class="recipes{% if one_per_page %} one-per-page{% endif %}">
+      {% for recipe in section.recipes %}
+      <article class="recipe{% if recipe.long %} long{% endif %}" id="{{ recipe.anchor }}">
+         <h2>{{ recipe.name }}</h2>
+         {% if recipe.author %}<p class="byline">From {{ recipe.author }}</p>{% endif %}
+         {% if recipe.story %}<p class="story">{{ recipe.story }}</p>{% endif %}
+         <div class="recipe-body">
+            <div class="ingredients">
+               <h3>Ingredients</h3>
+               <ul>
+                  {% for item in recipe.ingredients %}
+                  {% if item.heading %}<li class="heading">{{ item.text }}</li>
+                  {% else %}<li>{{ item.text }}</li>{% endif %}
+                  {% endfor %}
+               </ul>
+            </div>
+            <div class="directions">
+               <h3>Directions</h3>
+               <ol>
+                  {% for step in recipe.directions %}
+                  {% if step.heading %}<li class="heading">{{ step.text }}</li>
+                  {% else %}<li>{{ step.text }}</li>{% endif %}
+                  {% endfor %}
+               </ol>
+            </div>
+         </div>
+      </article>
+      {% endfor %}
+   </section>
+   {% endfor %}
+
+</body>
+</html>

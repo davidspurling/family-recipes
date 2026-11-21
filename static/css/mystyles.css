@@ -1,0 +1,262 @@
+/* Colors: named ones only, from colors.css (the site's one set of colors) */
+
+/* Menu bar (its color is also the phone's title bar color: base.html, app.py) */
+.site-navbar { background: var(--espresso); border-bottom: 3px solid var(--gold); }
+
+h1, h2, h3, .h1, .h2, .h3, .card-header { color: var(--brown); }
+.jumbotron { background: var(--parchment); border: 1px solid var(--tan); }
+.card { border-color: var(--tan); }
+.card-header { background: var(--parchment-light); border-bottom-color: var(--tan); font-weight: 600; }
+.form-control, .custom-select { border-color: var(--box-edge); }
+/* The box being typed in: a solid terracotta edge (easy to spot), gold glow around it */
+.form-control:focus, .custom-select:focus {
+  border-color: var(--terracotta);
+  box-shadow: 0 0 0 1px var(--terracotta), 0 0 0 .3rem var(--gold-glow);   /* 2px edge, then glow */
+}
+.input-group-text { background: var(--parchment-light); border-color: var(--box-edge); color: var(--brown); }
+.text-muted { color: var(--gray-text) !important; }
+.text-danger { color: var(--brick) !important; }
+.table-striped tbody tr:nth-of-type(odd) { background: var(--gold-wash); }
+.dropdown-item:active, .dropdown-item.active { background: var(--terracotta); color: #fff; }
+.text-primary { color: var(--terracotta) !important; }
+hr { border-top-color: var(--tan); }
+
+/* The "Purple" tag color (Bootstrap has no purple badge) */
+.bg-purple-custom {
+  background-color: var(--tag-purple);
+  color: #fff;
+}
+
+.card-body .btn {
+  width: 150px; /* Set a fixed width */
+}
+
+/* Recipe page: steps tapped as done while cooking */
+ol.steps li { cursor: pointer; }
+ol.steps li.done { opacity: 0.4; text-decoration: line-through; }
+/* Section headings ("Frosting") among the steps: not numbered, not tappable */
+ol.steps li.heading {
+  display: block;                  /* not a list item, so the numbering skips it */
+  font-weight: bold;
+  margin: 0.6em 0 0.2em -1.4em;    /* line up with the numbers */
+  cursor: default;
+}
+ol.steps li.heading:first-child { margin-top: 0; }
+
+/* Shown only on paper (masthead, byline, footer on the recipe page) */
+.print-only { display: none; }
+
+/* Printing a recipe: just the recipe - no menu, messages, tags or buttons -
+   styled to match the printed cookbook and recipe cards: Georgia, warm
+   browns, small-caps headings and faint ruled lines like an index card */
+@media print {
+  nav.navbar, .alert, .modal, .hidden-print, input[type="checkbox"] {
+    display: none !important;
+  }
+  /* Bootstrap prints on A3 with a 992px-wide page, which shrinks everything;
+     use the printer's own paper and real sizes instead */
+  /* Giving the page margins content of our own (even empty) makes Chrome
+     and Edge leave out their header and footer (URL, date, title) */
+  @page {
+    size: auto;
+    margin: 0.6in 0.7in;
+    @top-center { content: ""; }
+    @bottom-center { content: ""; }
+  }
+  body, .container { min-width: 0 !important; }
+  .container { max-width: none; width: 100%; padding: 0; }
+  main#main { padding: 0; }
+  br { display: none; }
+
+  body {
+    font: 11pt/1.45 Georgia, "Times New Roman", serif;
+    color: var(--text);
+  }
+  .print-only { display: block; }
+
+  .print-masthead {
+    text-align: center;
+    font-variant: small-caps;
+    letter-spacing: 2px;
+    font-size: 10pt;
+    color: var(--light-brown);
+    border-top: 0.75pt solid var(--tan);
+    border-bottom: 0.75pt solid var(--tan);
+    padding: 3pt 0;
+    margin-bottom: 18pt;
+  }
+  .recipe-title {
+    font-family: Georgia, serif;
+    font-weight: normal;
+    font-size: 26pt;
+    line-height: 1.15;
+    color: var(--brown);
+    margin-bottom: 10pt;
+  }
+  .recipe-title:has(+ .print-byline) { margin-bottom: 2pt; }
+  .print-byline { font-style: italic; color: var(--gray-text); font-size: 10pt; margin: 0 0 10pt; }
+
+  .recipe-story {
+    font-size: 10.5pt;
+    color: var(--gray-text);
+    background: none;
+    border-left: 2pt solid var(--gold);
+    padding: 2pt 0 2pt 10pt;
+    margin: 4pt 0 14pt;
+  }
+
+  /* "Ingredients" and "Directions" */
+  .container h2.h3 {
+    font-family: Georgia, serif;
+    font-weight: normal;
+    font-variant: small-caps;
+    letter-spacing: 1px;
+    font-size: 13pt;
+    color: var(--light-brown);
+    border-bottom: 0.75pt solid var(--gold);
+    padding-bottom: 2pt;
+    margin: 0 0 6pt;
+    break-after: avoid;
+  }
+
+  /* Ingredients on faint ruled lines, like an index card */
+  table.table-striped tbody tr:nth-of-type(odd) { background: none; }
+  table.table-striped td {
+    border-top: none;               /* the screen's row lines; paper has its own below */
+    border-bottom: 0.5pt solid var(--tan);
+    padding-top: 2.5pt !important;
+    padding-bottom: 2.5pt !important;
+  }
+  table.table-striped tr { break-inside: avoid; }
+  table.table-striped b, ol.steps li.heading { color: var(--brown); }
+
+  /* Directions: step numbers in the accent color */
+  ol.steps li { margin-bottom: 5pt; padding-left: 2pt; break-inside: avoid; }
+  ol.steps li::marker { color: var(--light-brown); font-weight: bold; }
+  ol.steps li.done { opacity: 1; text-decoration: none; }
+
+  .print-footer {
+    text-align: center;
+    font-style: italic;
+    font-size: 9pt;
+    color: var(--light-brown);
+    border-top: 0.75pt solid var(--tan);
+    padding-top: 4pt;
+    margin-top: 20pt;
+    break-before: avoid;
+  }
+}
+
+/* Recipe page: family story and comments */
+.recipe-story {
+  white-space: pre-line;           /* keep the writer's line breaks */
+  font-style: italic;
+  border-left: 4px solid var(--gold);
+  background: var(--parchment-light);
+  padding: 0.6rem 1rem;
+  margin: 0.5rem 0 1.2rem;
+}
+.comment-text { white-space: pre-line; }
+.comment-actions summary { cursor: pointer; display: inline; }
+/* Edit (text) and Delete (a button, so it can send a form) look alike: same
+   size, on the same line, underlined when pointed at */
+.comment-actions .btn-link { font-size: inherit; line-height: inherit; vertical-align: baseline; border: 0; }
+.comment-actions summary:hover { text-decoration: underline; }
+.comment-actions details[open] { display: block !important; }
+
+/* Recipe page: the small action icons next to the title (edit, history, print, card) */
+.title-actions {
+  font-size: 0.55em;
+  vertical-align: middle;
+  padding-left: 0.6em;
+  white-space: nowrap;
+}
+.title-actions a { margin-left: 0.5em; }
+.title-actions a:first-child { margin-left: 0; }
+.title-actions .ml-2 { margin-left: 0.5em !important; }
+
+/* Recipe title: a real <h1>, sized like the old one */
+.recipe-title { margin-bottom: 1.25rem; }
+
+/* Ingredients: the row lines of the home page tables, but packed as closely
+   as a plain list (Bootstrap's table rows have about 5px above and below) */
+.ingredients-table td { padding-top: .125rem; padding-bottom: .125rem; }
+
+/* Ingredient checkboxes: the whole line is the label, so it's easy to tap */
+label.ingredient { display: inline; margin: 0; font-weight: normal; cursor: pointer; }
+label.ingredient input { margin-right: 8px; }
+
+/* Tag badges (config.TAG_COLOR_CHOICES) and other labels, all with enough
+   contrast for their small text (WCAG AA, 4.5:1) */
+.badge-primary   { background-color: var(--tag-blue); color: #fff; }
+.badge-success   { background-color: var(--sage); color: #fff; }
+.badge-danger    { background-color: var(--brick); color: #fff; }
+.badge-warning   { background-color: var(--gold); color: var(--text); }
+.badge-info      { background-color: var(--tag-teal); color: #fff; }
+.badge-secondary { background-color: var(--gray-text); color: #fff; }
+.badge-dark      { background-color: var(--espresso); color: #fff; }
+.navbar-dark .navbar-nav .nav-link { color: var(--menu-link); }
+
+/* Links and main buttons in terracotta: 6:1 on white (WCAG AA needs 4.5) */
+a, .btn-link { color: var(--terracotta); }
+a:hover, .btn-link:hover { color: var(--terracotta-dark); }
+.btn-primary { background-color: var(--terracotta); border-color: var(--terracotta); }
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+  background-color: var(--terracotta-dark) !important;
+  border-color: var(--terracotta-dark) !important;
+}
+.btn-outline-primary { color: var(--terracotta); border-color: var(--terracotta); }
+.btn-outline-primary:hover, .btn-outline-primary:focus, .btn-outline-primary:active {
+  background-color: var(--terracotta) !important;
+  border-color: var(--terracotta) !important;
+  color: #fff !important;
+}
+/* Messages in the site's own colors instead of Bootstrap's */
+.alert-info    { background: var(--parchment-light); border-color: var(--tan); color: var(--brown); }
+.alert-success { background: var(--sage-pale); border-color: var(--sage-soft); color: var(--espresso); }
+.alert-warning { background: var(--gold-pale); border-color: var(--gold); color: var(--espresso); }
+.alert-danger  { background: var(--brick-pale); border-color: var(--brick-soft); color: var(--espresso); }
+.btn-outline-danger { color: var(--brick); border-color: var(--brick); }
+.btn-outline-danger:hover { background: var(--brick); border-color: var(--brick); color: #fff; }
+
+/* Other buttons: Bootstrap's green, red and yellow in the site's own colors */
+.btn-success { background-color: var(--sage); border-color: var(--sage); color: #fff; }
+.btn-danger { background-color: var(--brick); border-color: var(--brick); color: #fff; }
+.btn-success:hover, .btn-danger:hover { filter: brightness(.88); color: #fff; }
+.btn-warning { background-color: var(--gold); border-color: var(--gold); color: var(--text); }
+.btn-warning:hover { filter: brightness(.94); color: var(--text); }
+
+/* Recipe editor: section heading lines ("Frosting") */
+.entry .heading-label { display: none; }
+.entry.is-heading .heading-label { display: flex; }
+.entry.is-heading .form-control { font-weight: bold; }
+.entry.is-heading textarea.form-control { height: calc(1.5em + .75rem + 2px); resize: none; }
+.entry .btn-heading[aria-pressed="true"] { background: var(--brown); border-color: var(--brown); color: #fff; }
+
+/* Recipe editor: quiet gray line buttons that only take their color on hover,
+   so the recipe text stands out (not a wall of green and red) */
+.entry .btn-line { background: #fff; border-color: var(--box-edge); color: var(--gray-text); }
+.entry .btn-add:hover, .entry .btn-add:focus { background: var(--sage); border-color: var(--sage); color: #fff; }
+.entry .btn-remove:hover, .entry .btn-remove:focus { background: var(--brick); border-color: var(--brick); color: #fff; }
+.entry .btn-heading:hover, .entry .btn-heading:focus { background: var(--parchment-light); color: var(--espresso); }
+
+/* Recipe editor: numbered steps, matching the recipe page (headings aren't counted) */
+.directions-list { counter-reset: step; }
+.directions-list .entry:not(.is-heading) { counter-increment: step; }
+.directions-list .step-number { min-width: 2.4em; justify-content: center; }
+.directions-list .step-number::before { content: counter(step); }
+.entry.is-heading .step-label { display: none; }
+
+/* Recipe editor: Delete / Cancel / Save, kept in view at the bottom */
+.edit-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  margin-top: 1rem;
+  padding: .75rem 0;
+  background: #fff;
+  border-top: 1px solid var(--tan);
+}
+.edit-actions .btn-link { margin-right: .5rem; }

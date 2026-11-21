@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container">
+      <h1 class="h3 mb-3">{{ page_title or 'Recipes' }}</h1>
+
+      <div class="row">
+         <div class='col'>
+            <table class='table table-sm table-striped'>
+              <tr><th>Name</th><th>Category</th><th>Author</th></tr>
+              {% for uuid, name, category, author in data %}
+              <tr>
+                 <td><a href='view_recipe?recipe_id={{ uuid }}'>{{ name }}</a></td>
+                 <td>{{ category }}</td>
+                 <td>{{ get_user_name(author) }}</td>
+              </tr>
+              {% endfor %}
+            </table>
+         </div>
+      </div>
+
+      <hr>
+
+   </div><!--/.container-->
+{% endblock %}

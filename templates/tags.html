@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container" style="max-width: 760px">
+      <h1 class="h3 mb-3">Tags</h1>
+
+      <!-- Add a tag -->
+      <form method="post" class="form-row mb-3">
+         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+         <div class="col-sm-5 form-group">
+            <input name="create_tag" class="form-control" placeholder="new tag" type="text" required
+                   maxlength="{{ name_max }}" aria-label="New tag name">
+         </div>
+         <div class="col-sm-4 form-group">
+            <select name="tag_color" class="form-control" aria-label="Color for the new tag">
+               {% for value, label in choices.items() %}
+               <option value="{{ value }}"{% if value == default_color %} selected{% endif %}>{{ label }}</option>
+               {% endfor %}
+            </select>
+         </div>
+         <div class="col-sm-3 form-group">
+            <button type="submit" class="btn btn-primary btn-block">Add Tag</button>
+         </div>
+      </form>
+
+      <!-- The tags -->
+      <table class="table table-sm table-striped">
+         <tr><th>Tag</th><th>Recipes</th><th>Color</th><th><span class="sr-only">Delete</span></th></tr>
+         {% for name, color, count in tags %}
+         <tr>
+            <td class="align-middle"><span class="h6 badge {{ color }}">{{ name }}</span></td>
+            <td class="align-middle">
+               {% if count %}<a href="{{ url_for('list_recipes', tag_name=name) }}">{{ count }}</a>{% else %}0{% endif %}
+            </td>
+            <td>
+               <form method="post" class="m-0 form-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="recolor_tag" value="{{ name }}">
+                  <select name="tag_color" class="form-control form-control-sm" onchange="this.form.submit()"
+                          aria-label="Color for {{ name }}">
+                     {% if color not in choices %}<option value="" selected>choose...</option>{% endif %}
+                     {% for value, label in choices.items() %}
+                     <option value="{{ value }}"{% if value == color %} selected{% endif %}>{{ label }}</option>
+                     {% endfor %}
+                  </select>
+                  <noscript><button type="submit" class="btn btn-sm btn-link">Save</button></noscript>
+               </form>
+            </td>
+            <td class="align-middle">
+               <form method="post" class="m-0"
+                     onsubmit="return confirm('Delete the tag ' + this.elements['delete_tag'].value + '?{% if count %} It will be taken off {{ count }} recipe{{ 's' if count != 1 }}.{% endif %}');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="delete_tag" value="{{ name }}">
+                  <button type="submit" class="btn btn-link p-0" title="Delete {{ name }}"><i class="fa-solid fa-trash"></i></button>
+               </form>
+            </td>
+         </tr>
+         {% endfor %}
+      </table>
+   </div><!--/.container-->
+{% endblock %}

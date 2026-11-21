@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+   <div class="container" class='col-sm-12'>
+      <div class="row justify-content-center">
+         <aside class="col">
+            <div class="card">
+               <article class="card-body">
+                  <h1 class="card-title text-center mb-4 mt-1 h4">Import Recipe</h1>
+                  <hr>
+                  <p class="text-success text-center"></p>
+                     <form action="{{ url_for('import_recipe') }}" method="post" onsubmit="disableSubmit(this)"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-group">
+                           <div class="input-group">
+                              <div class="input-group-prepend">
+                                 <span class="input-group-text"><i class="fa-solid fa-link"></i></span>
+                              </div>
+                              <input name="recipe_url" class="form-control" placeholder="recipe_url" type="text" required>
+                           </div> <!-- input-group.// -->
+                        </div> <!-- form-group// -->
+                        <div class="text-center">
+                           <button id="btn" type="submit" class="btn btn-primary">
+                              Import
+                           </button>
+                        </div> <!-- form-group// -->
+                    </form>
+                </article>
+            </div> <!-- card.// -->
+         </aside> <!-- col.// -->
+      </div> <!-- row.// -->
+   </div><!--/.container-->
+{% endblock %}

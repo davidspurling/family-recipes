@@ -1,0 +1,60 @@
+# Exact package versions installed in the server's my_env (Python 3.11),
+# read from the server on 2026-11-11. Install locally with:
+#   .venv\Scripts\python -m pip install -r requirements.txt
+#
+# When upgrading a package, upgrade it on the server too and update this file,
+# so the local test environment keeps matching the live site.
+
+# --- Used directly by the app ---
+flask==3.1.2
+gunicorn==23.0.0              # server only (does not run on Windows)
+scrape-schema-recipe==0.2.2   # recipe import from URLs
+weasyprint==70.0              # builds the printable cookbook (Admin > Printable Cookbook).
+                              # Optional: without it the site works, but can't build the book.
+                              # On Windows it installs but can't run - the PC uses
+                              # tools/weasyprint/weasyprint.exe instead.
+
+# --- Pulled in by the packages above ---
+# (WeasyPrint's: pydyf, tinycss2, cssselect2, fonttools, pillow checked on the
+# server 2026-11-16; cffi, pycparser, pyphen, tinyhtml5, brotli, zopfli are
+# what pip chose for 70.0 on the PC the same day)
+brotli==1.2.1
+cffi==2.1.1
+cssselect2==0.10.1
+fonttools==4.68.0
+pillow==13.0.0
+pycparser==3.12
+pydyf==0.13.0
+pyphen==0.18.1
+tinycss2==1.5.1
+tinyhtml5==2.1.0
+zopfli==0.4.3
+beautifulsoup4==4.14.2
+blinker==1.9.0
+certifi==2025.10.5
+charset-normalizer==3.4.3
+click==8.3.0
+extruct==0.18.0
+html-text==0.7.1
+html5lib==1.1
+idna==3.10
+isodate==0.7.2
+itsdangerous==2.2.0
+jinja2==3.1.6
+jstyleson==0.0.2
+lxml==6.0.4
+lxml-html-clean==0.4.3
+markupsafe==3.0.3
+mf2py==2.0.1
+packaging==25.0
+pyparsing==3.2.5
+pyrdfa3==3.6.4
+rdflib==7.2.1
+requests==2.32.5
+six==1.17.0
+soupsieve==2.8
+typing-extensions==4.15.0
+urllib3==2.5.0
+w3lib==2.3.1
+webencodings==0.5.1
+werkzeug==3.1.3

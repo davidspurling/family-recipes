@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>Recipe card: {{ recipe.name }} &middot; {{ title }}</title>
+   <link rel="icon" href="{{ url_for('site_icon', name='favicon.ico') }}" sizes="16x16 32x32 48x48">
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Lora:ital,wght@0,400;0,600;1,400&display=swap">
+   <link rel="stylesheet" href="{{ url_for('static', filename='css/colors.css') }}">
+   <style id="page-size">@page { size: 6in 4in; margin: 0; }</style>
+   <style>
+      :root {
+         /* from colors.css, the site's one set of colors */
+         --ink: var(--espresso);
+         --accent: var(--terracotta);
+         --paper: #fff;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+         background: var(--parchment);
+         font-family: "Lora", Georgia, serif;
+         color: var(--ink);
+         -webkit-print-color-adjust: exact;
+         print-color-adjust: exact;
+      }
+
+      /* ---------------------------------------------------- on-screen controls */
+      .controls {
+         max-width: 760px;
+         margin: 16px auto;
+         padding: 12px 16px;
+         background: #fff;
+         border-radius: 8px;
+         box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
+         font-family: system-ui, sans-serif;
+         font-size: 14px;
+         display: grid;
+         grid-template-columns: auto 1fr;
+         gap: 8px 12px;
+         align-items: center;
+      }
+      .controls label { font-weight: 600; }
+      .controls input, .controls select { font: inherit; padding: 4px 8px; width: 100%; }
+      .controls .buttons { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+      .controls button, .controls a {
+         font: inherit; padding: 6px 14px; border-radius: 4px; border: 1px solid var(--box-edge);
+         background: #fff; color: var(--text); text-decoration: none; cursor: pointer;
+      }
+      .controls button.print { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .controls .hint { grid-column: 1 / -1; color: var(--gray-text); font-size: 12px; margin: 0; }
+      @media (max-width: 520px) { .controls { grid-template-columns: 1fr; } }
+
+      /* ---------------------------------------------------- the card(s) */
+      .sheet { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-bottom: 24px; }
+      .card {
+         width: var(--card-w);
+         height: var(--card-h);
+         background: var(--paper);
+         border: 1.5px solid var(--accent);
+         outline: 4px solid var(--paper);
+         outline-offset: -8px;
+         box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+         padding: 0.28in 0.32in 0.22in;
+         position: relative;
+         overflow: hidden;
+         font-size: var(--font, 10pt);
+         line-height: 1.45;
+      }
+      .card .corner { color: var(--ink); position: absolute; top: 0.2in; right: 0.24in; width: 0.38in; height: 0.38in; opacity: .9; }
+      .card h1 {
+         font-family: "Dancing Script", cursive;
+         font-weight: 600;
+         font-size: 2.3em;
+         line-height: 1.05;
+         margin: 0 0.5in 0 0;
+         color: var(--accent);
+      }
+      .card .kitchen { font-style: italic; font-size: 0.9em; margin: 0.15em 0 0.35em; color: var(--gray-text); }
+      .card .story {
+         font-style: italic; font-size: 0.88em; white-space: pre-line;
+         border-left: 2px solid var(--accent); padding-left: 0.6em; margin: 0 0 0.4em; color: var(--gray-text);
+      }
+      .card .body { display: grid; grid-template-columns: 38% 1fr; gap: 0 1.1em; }
+      .card h2 {
+         font-size: 0.8em; text-transform: uppercase; letter-spacing: .12em;
+         color: var(--accent); margin: 0.2em 0 0.1em; font-weight: 600;
+      }
+      .card ul, .card ol { margin: 0; padding: 0; }
+      .card ul { list-style: none; }
+      .card ul li { padding-left: 0.8em; text-indent: -0.8em; }
+      .card ul li::before { content: "\2022\00a0"; color: var(--accent); }
+      .card ol { counter-reset: step; list-style: none; }
+      .card ol li { counter-increment: step; padding-left: 1.7em; position: relative; }
+      .card ol li::before {
+         content: counter(step) "."; position: absolute; left: 0; width: 1.4em; text-align: right;
+         color: var(--accent); font-weight: 600;
+      }
+      .card li.heading { font-weight: 600; padding-left: 0; text-indent: 0; counter-increment: none; margin-top: 0.2em; }
+      .card li.heading::before { content: none; }
+      .card .note {
+         position: absolute; left: 0.32in; right: 0.32in; bottom: 0.16in;
+         font-family: "Dancing Script", cursive; font-size: 1.35em; color: var(--accent); text-align: right;
+      }
+      .card .note:empty { display: none; }
+      .card.has-note { padding-bottom: 0.5in; }
+      .card .more { position: absolute; bottom: 0.12in; left: 0.32in; font-size: 0.75em; font-style: italic; color: var(--gray-text); }
+      .card.back h1 { font-size: 1.5em; }
+
+      /* Letter paper: card centered on the sheet with dashed cut lines */
+      .on-letter .card { box-shadow: none; }
+      .on-letter .cut { border: 1px dashed var(--box-edge); padding: 0.12in; background: #fff; }
+
+      /* ---------------------------------------------------- printing */
+      @media print {
+         body { background: none; }
+         .controls { display: none; }
+         .sheet { padding: 0; gap: 0; display: block; zoom: 1 !important; }  /* real size on paper */
+         .card { box-shadow: none; break-after: page; margin: 0 auto; }
+         .card:last-child { break-after: auto; }
+         .on-letter .cut { margin: 0.5in auto 0; width: max-content; break-after: page; }
+         .on-letter .cut:last-child { break-after: auto; }
+      }
+   </style>
+</head>
+<body>
+
+   <form class="controls" onsubmit="return false">
+      <label for="size">Card size</label>
+      <select id="size">
+         <option value="4x6">4 &times; 6 in (standard recipe card)</option>
+         <option value="5x7">5 &times; 7 in</option>
+         <option value="letter">Letter paper - cut it out</option>
+      </select>
+
+      <label for="kitchen">From the kitchen of</label>
+      <input id="kitchen" maxlength="60" value="{{ kitchen }}">
+
+      <label for="note">Gift note</label>
+      <input id="note" maxlength="80" placeholder="optional - e.g. For Sarah, with love - Mom">
+
+      <p class="hint">Printer settings: choose the matching paper size and margins &ldquo;None&rdquo;.
+         Thick card stock looks best.</p>
+      <div class="buttons">
+         <a href="{{ url_for('view', recipe_id=recipe.uuid) }}">Back to recipe</a>
+         <button type="button" class="print" onclick="window.print()">Print card</button>
+      </div>
+   </form>
+
+   <div class="sheet" id="sheet"></div>
+
+   <!-- The card content; script copies it into card-sized pages -->
+   <template id="card-content">
+      {{ corner_icon }}
+      <h1>{{ recipe.name }}</h1>
+      <p class="kitchen">From the kitchen of <span class="kitchen-name"></span></p>
+      {% if recipe.story %}<p class="story">{{ recipe.story }}</p>{% endif %}
+      <div class="body">
+         <div>
+            <h2>Ingredients</h2>
+            <ul>
+               {% for item in ingredients %}
+               <li{% if item.heading %} class="heading"{% endif %}>{{ item.text }}</li>
+               {% endfor %}
+            </ul>
+         </div>
+         <div>
+            <h2>Directions</h2>
+            <ol>
+               {% for step in directions %}
+               <li{% if step.heading %} class="heading"{% endif %}>{{ step.text }}</li>
+               {% endfor %}
+            </ol>
+         </div>
+      </div>
+   </template>
+
+   <script>
+      // Card sizes are landscape: width x height
+      var SIZES = { "4x6": ["6in", "4in"], "5x7": ["7in", "5in"] };
+      var MIN_FONT = 7, MAX_FONT = 10.5;   // points
+      var sheet = document.getElementById("sheet");
+      var template = document.getElementById("card-content");
+      var size = document.getElementById("size");
+      var kitchen = document.getElementById("kitchen");
+      var note = document.getElementById("note");
+
+      function overflows(card) { return card.scrollHeight > card.clientHeight + 1; }
+
+      function newCard() {
+         var card = document.createElement("div");
+         card.className = "card";
+         var noteEl = document.createElement("div");
+         noteEl.className = "note";
+         noteEl.textContent = note.value.trim();
+         card.appendChild(noteEl);
+         if (noteEl.textContent) card.classList.add("has-note");
+         return card;
+      }
+
+      function build() {
+         var key = size.value, onLetter = key === "letter";
+         var dims = SIZES[onLetter ? "4x6" : key];
+         document.documentElement.style.setProperty("--card-w", dims[0]);
+         document.documentElement.style.setProperty("--card-h", dims[1]);
+         document.getElementById("page-size").textContent = onLetter
+            ? "@page { size: letter; margin: 0; }"
+            : "@page { size: " + dims[0] + " " + dims[1] + "; margin: 0; }";
+         sheet.classList.toggle("on-letter", onLetter);
+         sheet.innerHTML = "";
+
+         var card = newCard();
+         card.appendChild(template.content.cloneNode(true));
+         card.querySelector(".kitchen-name").textContent = kitchen.value.trim() || "our family";
+         card.querySelector(".kitchen").hidden = !kitchen.value.trim();
+         place(card);
+
+         // Shrink the text a little at a time until the card fits
+         var font = MAX_FONT;
+         card.style.setProperty("--font", font + "pt");
+         while (overflows(card) && font > MIN_FONT) {
+            font -= 0.25;
+            card.style.setProperty("--font", font + "pt");
+         }
+
+         // Still too long: move directions that don't fit onto a second card (the back)
+         if (overflows(card)) {
+            var back = newCard();
+            back.classList.add("back");
+            back.style.setProperty("--font", font + "pt");
+            back.innerHTML += "<h1></h1><div class='body' style='display:block'><h2>Directions (continued)</h2><ol></ol></div>";
+            back.querySelector("h1").textContent = card.querySelector("h1").textContent;
+            var backList = back.querySelector("ol");
+            var steps = card.querySelectorAll("ol li");
+            var start = steps.length;
+            for (var i = steps.length - 1; i >= 0 && overflows(card); i--) {
+               backList.insertBefore(steps[i], backList.firstChild);
+               start = i;
+            }
+            backList.style.counterReset = "step " + card.querySelectorAll("ol li:not(.heading)").length;
+            var more = document.createElement("div");
+            more.className = "more";
+            more.textContent = "continued on the back →";
+            card.appendChild(more);
+            place(back);
+         }
+         fitToScreen();
+      }
+
+      // On a phone the card is wider than the screen: shrink the preview to fit.
+      // Printing always uses the real card size (see @media print).
+      function fitToScreen() {
+         sheet.style.zoom = "";
+         var widest = 0;
+         Array.prototype.forEach.call(sheet.children, function (c) { widest = Math.max(widest, c.offsetWidth); });
+         var room = document.documentElement.clientWidth - 16;
+         if (widest > room) sheet.style.zoom = (room / widest).toFixed(3);
+      }
+      window.addEventListener("resize", fitToScreen);
+
+      function place(card) {
+         if (sheet.classList.contains("on-letter")) {
+            var cut = document.createElement("div");
+            cut.className = "cut";
+            cut.appendChild(card);
+            sheet.appendChild(cut);
+         } else {
+            sheet.appendChild(card);
+         }
+      }
+
+      // Remember the size and kitchen name between visits (this browser only)
+      try {
+         if (localStorage.getItem("cardSize")) size.value = localStorage.getItem("cardSize");
+      } catch (e) {}
+      size.addEventListener("change", function () {
+         try { localStorage.setItem("cardSize", size.value); } catch (e) {}
+         build();
+      });
+      kitchen.addEventListener("input", build);
+      note.addEventListener("input", build);
+
+      // Fonts change the size of the text, so fit the card once they've loaded
+      if (document.fonts && document.fonts.ready) { document.fonts.ready.then(build); }
+      build();
+   </script>
+</body>
+</html>

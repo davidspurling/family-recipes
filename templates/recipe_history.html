@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container">
+
+      <h1 class="h2">{{ recipe.name }} <small class="text-muted">History</small></h1>
+      <p><a href="{{ url_for('view', recipe_id=recipe_id) }}">&larr; Back to recipe</a></p>
+
+      <ul class="list-group">
+         {% for version, summary in timeline %}
+         <li class="list-group-item">
+            <div class="d-flex flex-wrap justify-content-between">
+               <div>
+                  <strong>Version {{ version.number }}</strong>
+                  {% if version.is_current %}<span class="badge badge-success">Current</span>{% endif %}
+                  <span class="text-muted ml-2">{{ version.saved_at }}</span>
+                  {% if version.saved_by %}
+                  <span class="text-muted">&middot; {{ get_user_name(version.saved_by) or version.saved_by }}</span>
+                  {% endif %}
+               </div>
+               {% if version.number > 1 %}
+               <a href="{{ url_for('recipe_diff', recipe_id=recipe_id, version=version.number) }}">See changes</a>
+               {% else %}
+               <a href="{{ url_for('recipe_diff', recipe_id=recipe_id, version=version.number) }}">View</a>
+               {% endif %}
+            </div>
+            <div>{{ summary }}</div>
+         </li>
+         {% endfor %}
+      </ul>
+
+      <p class="text-muted small mt-2">
+         Saves that didn't change anything aren't listed. Tag changes aren't tracked.
+      </p>
+
+   </div>
+{% endblock %}

@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container">
+
+      <!-- The recipe as schema.org data, so other sites and apps (and this
+           site's own importer) can import it -->
+      <script type="application/ld+json">{{ schema|tojson }}</script>
+
+      <!-- Printed page only: the site name across the top -->
+      <div class="print-only print-masthead">{{ title }}</div>
+
+      <h1 class="h2 recipe-title">{{ data['name'] }}
+            <span class="hidden-print hidden-xs title-actions">
+               {% if can_edit(data) %}
+                  <a href="{{ url_for('edit_recipe') }}?recipe_id={{ data.uuid }}" title="Edit recipe"><i class="fa-regular fa-pen-to-square"></i></a>
+               {% endif %}
+               {% if session['user_email'] and has_history %}
+                  <a href="{{ url_for('history', recipe_id=data.uuid) }}" title="Recipe history" class="ml-2"><i class="fa-solid fa-clock-rotate-left"></i></a>
+               {% endif %}
+               <a href="#" onclick="window.print(); return false;" title="Print recipe" class="ml-2"><i class="fa-solid fa-print"></i></a>
+               <a href="{{ url_for('recipe_card', recipe_id=data.uuid) }}" title="Print a recipe card" class="ml-2"><i class="fa-regular fa-note-sticky"></i></a>
+            </span>
+            <button id="wakeLockBtn" type="button" class="btn btn-sm btn-outline-secondary hidden-print float-right mt-2" hidden
+                    title="Stops the screen dimming or locking while you cook">
+               <i class="fa-solid fa-sun"></i> <span>Keep screen on</span>
+            </button>
+      </h1>
+      {% if kitchen %}<p class="print-only print-byline">From the kitchen of {{ kitchen }}</p>{% endif %}
+
+      <!-- Family story -->
+      {% if data.story %}
+      <blockquote class="recipe-story">{{ data.story }}</blockquote>
+      {% endif %}
+
+      <div class="row">
+         <div class="col-sm-4">
+            <h2 class="h3">Ingredients</h2>
+
+            <table style="width:97%;" class="table table-sm table-striped ingredients-table">
+               {% for item in ingredients %}
+                  <tr>
+                     <td style="width:40%; vertical-align: top; text-indent: -1em; padding-left: 1em;">
+
+                     {% if item.heading %}
+                        <b class="section-heading">{{ item.text }}</b>
+                     {% else %}
+                        <label class="ingredient"><input type="checkbox"> <span>{{ item.text }}</span></label>
+                     {%endif %}
+
+                     </td>
+                  </tr>
+               {% endfor %}
+            </table>
+         </div>
+
+         <div class='col-sm-8'>
+            <h2 class="h3">Directions</h2>
+            <ol style="padding-left: 1.4em;" class="steps">
+               {% for item in directions %}
+                  {% if item.heading %}
+                  <li class="heading">{{ item.text }}</li>
+                  {% else %}
+                  <li title="Tap to mark as done">{{ item.text }}</li>
+                  {% endif %}
+               {% endfor %}
+            </ol>
+         </div>
+      </div>
+
+      <!-- Printed page only: a closing flourish -->
+      <div class="print-only print-footer">&#10086;&ensp;{{ title }}&ensp;&#10086;</div>
+
+      <div class="hidden-print">
+      <br />
+      <h2 class="h5">
+         {% if session['user_email'] %}
+            <a href="#" data-toggle="modal" data-target="#exampleModal"><i class="fa-solid fa-tags"></i>&nbsp;Tags</a>
+         {% else %}
+            <i class="fa-solid fa-tags"></i>&nbsp;Tags
+         {% endif %}
+      </h2>
+      <hr />
+      <div class="row">
+         <div class='col-12'>
+           {% for tag_name, tag_color in used_tags %}
+              <a class="h6 badge {{ tag_color }}" href='list_recipes?tag_name={{ tag_name }}'><nobr>{{ tag_name }}</nobr></a>
+           {% endfor %}
+         </div>
+      </div>
+      </div> <!-- /hidden-print -->
+
+      <!-- Comments: family only (logged in), never printed -->
+      {% if session['user_email'] %}
+      <div class="hidden-print comments mt-4" id="comments">
+         <h2 class="h5"><i class="fa-regular fa-comment"></i>&nbsp;Comments
+            {% if comments %}<small class="text-muted">({{ comments|length }})</small>{% endif %}</h2>
+         <hr />
+
+         {% for c in comments %}
+         <div class="comment mb-3" id="comment-{{ c.id }}">
+            <div class="small text-muted">
+               <strong class="text-dark">{{ c.name }}</strong>
+               &middot; {{ c.created_at[:10] }}
+               {% if c.edited_at %}&middot; edited{% endif %}
+            </div>
+            <div class="comment-text">{{ c.text }}</div>
+
+            {% if c.can_edit or c.can_delete %}
+            <div class="comment-actions small">
+               {% if c.can_edit %}
+               <details class="d-inline-block">
+                  <summary class="text-primary">Edit</summary>
+                  <form action="{{ url_for('edit_comment') }}" method="post" class="mt-1">
+                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                     <input type="hidden" name="comment_id" value="{{ c.id }}">
+                     <textarea name="comment" class="form-control form-control-sm" rows="2" maxlength="2000" required>{{ c.text }}</textarea>
+                     <button type="submit" class="btn btn-sm btn-primary mt-1">Save</button>
+                  </form>
+               </details>
+               {% endif %}
+               {% if c.can_delete %}
+               <form action="{{ url_for('delete_comment') }}" method="post" class="d-inline{% if c.can_edit %} ml-2{% endif %}"
+                     onsubmit="return confirm('Delete this comment?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="comment_id" value="{{ c.id }}">
+                  <button type="submit" class="btn btn-link p-0">Delete</button>
+               </form>
+               {% endif %}
+            </div>
+            {% endif %}
+         </div>
+         {% else %}
+         <p class="text-muted">No comments yet - changed something or have a tip? Let the family know.</p>
+         {% endfor %}
+
+         <form action="{{ url_for('add_comment') }}" method="post" class="mt-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="recipe_id" value="{{ data.uuid }}">
+            <textarea name="comment" class="form-control" rows="2" maxlength="2000" required
+                      placeholder="e.g. I used half the sugar - still great!"></textarea>
+            <button type="submit" class="btn btn-primary btn-sm mt-2">Add comment</button>
+         </form>
+      </div>
+      {% endif %}
+
+
+      <!-- Modal -->
+      <div class="modal fade" id="exampleModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+         <div class="modal-dialog" role="document">
+            <div class="modal-content">
+               <div class="modal-header">
+                  <h2 class="modal-title h5" id="exampleModalLabel">Edit Tags</h2>
+                  <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                     <span aria-hidden="true">&times;</span>
+                  </button>
+               </div>
+               <div class="modal-body">
+
+                  <form id="demoform" action="{{ url_for('update_tags') }}" method="post" onsubmit="selectAll()"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                     <input type="hidden" id="recipe_id" name="recipe_id" value="{{ data.uuid }}">
+
+                     <div class="row">
+                        <div class="col-md-6 form-group">
+                            Available Tags
+                           <select onchange="moveOptions('availableOptions', 'selectedOptions')" class="form-control" id="availableOptions" size="10">
+                              {% for tag_name, tag_color in aval_tags %}
+                                 <option style="color: black;" value="{{ tag_name }}">{{ tag_name }}</option>
+                              {% endfor %}
+                           </select>
+                        </div> 
+                        <div class="col-md-6 form-group">
+                           Selected Tags
+                           <select onchange="moveOptions('selectedOptions', 'availableOptions')" class="form-control" name="selectedTags[]" id="selectedOptions" multiple size="10">
+
+                              {% for tag_name, tag_color in used_tags %}
+                                 <option style="color: black;" value="{{ tag_name }}">{{ tag_name }}</option>
+                              {% endfor %}
+                           </select>
+                        </div>
+                     </div>
+
+
+                     <br>
+                     <button type="submit" class="btn btn-primary">Update</button>
+                  </form>
+
+               </div>
+            </div>
+         </div>
+      </div>
+
+      <script>
+         function moveOptions(sourceId, destinationId) {
+            const sourceSelect = document.getElementById(sourceId);
+            const destinationSelect = document.getElementById(destinationId);
+
+            // Iterate through selected options in the source list
+            Array.from(sourceSelect.selectedOptions).forEach(option => {
+               destinationSelect.appendChild(option); // Move the option
+            });
+
+            // To deselect all options in a multi-select dropdown
+            for (let i = 0; i < destinationSelect.options.length; i++) {
+               destinationSelect.options[i].selected = false;
+            }
+         }
+
+         // Count this view: once per recipe per browser tab, so refreshing,
+         // going Back or returning after a save doesn't count again. Search
+         // engines and scrapers don't run this, so they aren't counted.
+         (function () {
+            var id = {{ recipe_id|tojson }};
+            var key = "viewed:" + id;
+            try { if (sessionStorage.getItem(key)) return; } catch (e) {}
+            function send() {
+               try { sessionStorage.setItem(key, "1"); } catch (e) {}
+               var body = new FormData();
+               body.append("recipe_id", id);
+               body.append("csrf_token", {{ csrf_token()|tojson }});
+               fetch({{ url_for('count_view')|tojson }}, { method: "POST", body: body,
+                     credentials: "same-origin", keepalive: true }).catch(function () {});
+            }
+            // A page the browser loads ahead of time counts only if it's opened
+            if (document.prerendering) {
+               document.addEventListener("prerenderingchange", send, { once: true });
+            } else {
+               send();
+            }
+         })();
+
+         // Tap a step to gray it out, so you don't lose your place while cooking
+         document.querySelectorAll("ol.steps li:not(.heading)").forEach(function (step) {
+            step.addEventListener("click", function () { step.classList.toggle("done"); });
+         });
+
+         // Keep the screen on while a recipe is open (phones and tablets dim and
+         // lock otherwise). On by default; the button turns it off and the choice
+         // is remembered. Only shown on browsers that support it.
+         (function () {
+            if (!("wakeLock" in navigator)) return;
+            var button = document.getElementById("wakeLockBtn");
+            var label = button.querySelector("span");
+            var lock = null;
+            var wanted = true;
+            try { wanted = localStorage.getItem("keepScreenOn") !== "0"; } catch (e) {}
+
+            function show() {
+               button.classList.toggle("btn-warning", !!lock);
+               button.classList.toggle("btn-outline-secondary", !lock);
+               label.textContent = lock ? "Screen staying on" : "Keep screen on";
+            }
+            async function turnOn() {
+               try {
+                  lock = await navigator.wakeLock.request("screen");
+                  lock.addEventListener("release", function () { lock = null; show(); });
+               } catch (e) { lock = null; }
+               show();
+            }
+            button.addEventListener("click", function () {
+               wanted = !lock;
+               try { localStorage.setItem("keepScreenOn", wanted ? "1" : "0"); } catch (e) {}
+               if (lock) { lock.release(); } else { turnOn(); }
+            });
+            // The browser drops the lock when the tab is hidden; take it back on return
+            document.addEventListener("visibilitychange", function () {
+               if (wanted && !lock && document.visibilityState === "visible") turnOn();
+            });
+            button.hidden = false;
+            if (wanted) turnOn(); else show();
+         })();
+
+         function selectAll(){
+            const destinationSelect = document.getElementById("selectedOptions");
+
+            //To deselect all options in a multi-select dropdown
+            for (let i = 0; i < destinationSelect.options.length; i++) {
+               destinationSelect.options[i].selected = true;
+            }
+         }
+
+      </script>
+
+
+   </div><!--/.container-->
+{% endblock %}

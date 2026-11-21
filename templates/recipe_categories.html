@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container" style="max-width: 860px">
+      <h1 class="h3 mb-1">Recipe Categories</h1>
+      <p class="text-muted">
+         In the order they appear in the Recipes menu and the printed cookbook. Renaming a category
+         updates its recipes too; renaming it to another category's name merges the two.
+      </p>
+
+      <table class="table table-sm">
+         <tr>
+            <th>Category</th><th>Recipes</th><th>Rename</th>
+            <th><span class="sr-only">Order</span></th><th><span class="sr-only">Remove</span></th>
+         </tr>
+         {% for name, count in rows %}
+         <tr>
+            <td class="align-middle">{{ name }}</td>
+            <td class="align-middle">
+               {% if count %}<a href="{{ url_for('list_recipes', category=name) }}">{{ count }}</a>{% else %}0{% endif %}
+            </td>
+            <td>
+               <form method="post" class="form-inline flex-nowrap m-0"
+                     onsubmit='return confirmRename(this, {{ name|tojson }}, {{ count }});'>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="rename">
+                  <input type="hidden" name="name" value="{{ name }}">
+                  <input name="new_name" class="form-control form-control-sm mr-1" value="{{ name }}" required
+                         maxlength="{{ name_max }}" aria-label="New name for {{ name }}">
+                  <button type="submit" class="btn btn-sm btn-outline-primary">Rename</button>
+               </form>
+            </td>
+            <td class="text-nowrap">
+               <form method="post" class="d-inline m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="name" value="{{ name }}">
+                  <button type="submit" name="action" value="up" class="btn btn-sm btn-link px-1"
+                          {% if loop.first %}disabled{% endif %} title="Move up" aria-label="Move {{ name }} up">
+                     <i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+                  <button type="submit" name="action" value="down" class="btn btn-sm btn-link px-1"
+                          {% if loop.last %}disabled{% endif %} title="Move down" aria-label="Move {{ name }} down">
+                     <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+               </form>
+            </td>
+            <td>
+               {% if rows|length > 1 %}
+               <form method="post" class="form-inline flex-nowrap m-0"
+                     onsubmit='return confirm({{ ("Remove " ~ name ~ "?")|tojson }});'>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="remove">
+                  <input type="hidden" name="name" value="{{ name }}">
+                  {% if count %}
+                  <select name="move_to" class="form-control form-control-sm mr-1" required
+                          aria-label="Move {{ name }}'s recipes to">
+                     <option value="">move recipes to...</option>
+                     {% for other, _ in rows if other != name %}<option>{{ other }}</option>{% endfor %}
+                  </select>
+                  {% endif %}
+                  <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove {{ name }}"
+                          aria-label="Remove {{ name }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+               </form>
+               {% endif %}
+            </td>
+         </tr>
+         {% endfor %}
+      </table>
+
+      <form method="post" class="form-inline mb-4">
+         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+         <input type="hidden" name="action" value="add">
+         <input name="new_name" class="form-control mr-2" placeholder="New category" required
+                maxlength="{{ name_max }}" aria-label="New category name">
+         <button type="submit" class="btn btn-primary">Add category</button>
+      </form>
+
+      {% if not_listed %}
+      <div class="card border-warning mb-4">
+         <div class="card-body">
+            <h2 class="h5">Not on the list</h2>
+            <p class="small text-muted">Recipes use these, but they aren't one of the site's categories (for
+               example, a deleted recipe restored after its category was removed). Add them to the list,
+               or move their recipes to one that is.</p>
+            <table class="table table-sm mb-0">
+               {% for name, count in not_listed.items() %}
+               <tr>
+                  <td class="align-middle">{{ name }}</td>
+                  <td class="align-middle"><a href="{{ url_for('list_recipes', category=name) }}">{{ count }} recipe{{ '' if count == 1 else 's' }}</a></td>
+                  <td>
+                     <form method="post" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="add">
+                        <input type="hidden" name="new_name" value="{{ name }}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Add to list</button>
+                     </form>
+                  </td>
+                  <td>
+                     <form method="post" class="form-inline flex-nowrap m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="remove">
+                        <input type="hidden" name="name" value="{{ name }}">
+                        <select name="move_to" class="form-control form-control-sm mr-1" required
+                                aria-label="Move {{ name }}'s recipes to">
+                           <option value="">move recipes to...</option>
+                           {% for other, _ in rows %}<option>{{ other }}</option>{% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Move</button>
+                     </form>
+                  </td>
+               </tr>
+               {% endfor %}
+            </table>
+         </div>
+      </div>
+      {% endif %}
+   </div>
+
+   <script>
+      // Renaming onto another category's name merges the two - say so first
+      function confirmRename(form, oldName, count) {
+         var newName = form.new_name.value.trim();
+         var existing = Array.prototype.slice.call(document.querySelectorAll('input[name="new_name"][aria-label^="New name for"]'))
+            .map(function (input) { return input.form.elements['name'].value; })
+            .filter(function (n) { return n.toLowerCase() === newName.toLowerCase() && n !== oldName; });
+         if (existing.length) {
+            return confirm('Merge ' + oldName + ' into ' + existing[0] + '? Its ' + count +
+                           ' recipe(s) move there and ' + oldName + ' is removed.');
+         }
+         return true;
+      }
+   </script>
+{% endblock %}

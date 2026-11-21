@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container container-sm">
+
+      <div class="row">
+        <div class="col">
+           <div class='jumbotron jumbrotron-fluid hidden-print'>
+              <h1>{{ title }}</h1>
+              {% if home_intro %}<p>{{ home_intro }}</p>{% endif %}
+           </div>
+        </div>
+      </div>
+
+      <div class="row">
+         <div class='col-sm'>
+            
+            <div class="row">
+               <!------------------------------------------>
+               <!--          RECENTLY ADDED TABLE        -->
+               <!------------------------------------------>
+               <div class='col-sm'>
+                  <div class="card">
+                     <h2 class="card-header h5"><i class="fa-solid fa-rectangle-list"></i>&nbsp;Recently Added</h2>
+
+                     <div class="card-body">
+
+                        <table class='table table-sm table-striped'>
+                           <tr><th>Name</th><th>Category</th><th>Author</th></tr>
+                           {% for uuid, name, category, author in data %}
+                              <tr>
+                                 <td><a href='view_recipe?recipe_id={{ uuid }}'>{{ name }}</a></td>
+                                 <td>{{ category }}</td>
+                                 <td>{{ get_user_name(author) }}</td>
+                              </tr>
+                           {% endfor %}
+                        </table>
+                     </div>
+                  </div>
+               </div>
+            </div> 
+            <br />
+            <div class='row'>
+               <!------------------------------------------>
+               <!--           MOST VISITED TABLE         -->
+               <!------------------------------------------>
+               <div class='col-sm'>
+                  <div class="card">
+                     <h2 class="card-header h5"><i class="fa-solid fa-ranking-star"></i>&nbsp;Most Visited</h2>
+
+                     <div class="card-body">
+
+                        <table class='table table-sm table-striped'>
+                           <tr><th>Name</th><th>Category</th><th>Author</th></tr>
+                           {% for uuid, name, category, author in visited_list %}
+                              <tr>
+                                 <td><a href='view_recipe?recipe_id={{ uuid }}'>{{ name }}</a></td>
+                                 <td>{{ category }}</td>
+                                 <td>{{ get_user_name(author) }}</td>
+                              </tr>
+                           {% endfor %}
+                        </table>
+                     </div>
+                  </div>
+               </div>
+            </div> <!--END ROW-->
+         </div> <!-- END COLUMN CONTAINING TABLES -->
+
+         <!------------------------------------------>
+         <!--                TAGS                  -->
+         <!------------------------------------------>
+         <div class='col-sm-3'>
+            <div class="card">
+               <h2 class="card-header h5"><i class="fa-solid fa-tags"></i>&nbsp;Tags</h2>       
+               <div class="card-body">
+                  <p class="card-text">
+                     {% for tag, tag_color in tag_list %}
+                     <a class="h6 badge {{ tag_color }}" href='list_recipes?tag_name={{ tag }}'><nobr>{{ tag }}</nobr></a>
+                     {% endfor %}
+                  </p>
+               </div>
+            </div>
+         </div>
+      </div> 
+      
+      <hr>
+
+      <footer class="hidden-print">
+         <p>&copy; 2015</p>
+      </footer>
+
+   </div><!--/.container-->
+{% endblock %}

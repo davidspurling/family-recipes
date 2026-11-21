@@ -1,0 +1,48 @@
+/* The site's one set of colors: a warm "recipe card" look.
+
+   Used by everything that has color: the web pages (mystyles.css), the
+   printed recipe page (mystyles.css @media print), the recipe cards
+   (templates/recipe_card.html) and the cookbook PDF (cookbook_layout/
+   cookbook.css). Change a color here and it changes everywhere; the other
+   files only name these colors (tests/test_colors.py checks that).
+
+   The ratios are contrast against white (or of white text on the color).
+   Text needs 4.5:1 and the edge of a box or button 3:1 (WCAG AA); these
+   leave some room to spare. */
+:root {
+  /* Browns */
+  --espresso: #3b2a20;          /* menu bar, ink on recipe cards (13.7:1) */
+  --brown: #5a3e1b;             /* headings (9.8:1) */
+  --light-brown: #8a6d3b;       /* small-caps headings, step numbers, ornaments on paper (4.9:1; on white only) */
+
+  /* Accents */
+  --terracotta: #a14a28;        /* links, main buttons, recipe card titles (6.0:1) */
+  --terracotta-dark: #8a3f20;   /* ...when pointed at (7.5:1) */
+  --gold: #d8b25a;              /* rules and highlights; dark text on it (9:1), never white */
+  --sage: #58764c;              /* "add", success, green tags (5.1:1) */
+  --brick: #b02a2a;             /* "remove", Delete, errors, red tags (6.5:1) */
+
+  /* Paper */
+  --parchment: #f3e9d8;         /* welcome box, recipe card table */
+  --parchment-light: #f5ede0;   /* card headers, step numbers, story box, info messages */
+  --gold-pale: #fbf3dc;         /* warnings, "changed" in a recipe's history */
+  --sage-pale: #e6eee2;         /* success messages, "added" in history */
+  --sage-soft: #c3d6bb;         /* ...a word that was added */
+  --brick-pale: #f8e5e2;        /* error messages, "removed" in history */
+  --brick-soft: #eab9b2;        /* ...a word that was removed */
+  --gold-glow: rgba(216, 178, 90, .45);   /* around the box being typed in */
+  --gold-wash: rgba(216, 178, 90, .08);   /* every other row of a table */
+
+  /* Text and lines */
+  --text: #222222;              /* body text on paper (15.9:1) */
+  --gray-text: #655a50;         /* bylines, dates, hints (6.7:1) */
+  --tan: #e3d9c8;               /* thin lines and card edges (decoration) */
+  --box-edge: #988a78;          /* edges of input boxes and buttons, cut lines (3.4:1) */
+  --menu-link: rgba(255, 255, 255, .75);  /* menu links on the espresso bar (8.4:1) */
+
+  /* Tag colors an admin can pick that the colors above don't cover
+     (config.TAG_COLOR_CHOICES; white text on each) */
+  --tag-blue: #0062cc;          /* 5.8:1 */
+  --tag-teal: #117a8b;          /* 5.0:1 */
+  --tag-purple: #6f42c1;        /* 6.5:1 */
+}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container">
+      <div class="row justify-content-center">
+         <div class="col-sm-8 col-md-6 col-lg-5">
+            <div class="card">
+               <div class="card-body">
+                  <h1 class="h4 text-center mb-2">Welcome to your recipe site</h1>
+                  <p class="text-muted text-center">
+                     A few quick choices, then your account. You'll be the admin, so you can add
+                     family members, tags and recipes afterwards.
+                  </p>
+
+                  <form method="post" onsubmit="disableSubmit(this)">
+                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                     <h2 class="h5 mt-3">Your site</h2>
+                     <div class="form-group">
+                        <label for="site_name">Site name <small class="text-muted">(shown on every page)</small></label>
+                        <input id="site_name" name="site_name" class="form-control" required autofocus maxlength="60"
+                               value="{{ site_name or '' }}" placeholder="e.g. Grandma's Kitchen">
+                     </div>
+                     <div class="form-group">
+                        <label for="home_intro">Welcome line <small class="text-muted">(on the home page - optional)</small></label>
+                        <input id="home_intro" name="home_intro" class="form-control" maxlength="200"
+                               value="{{ home_intro_text or '' }}">
+                        <small class="form-text text-muted">You can change these any time from Site Settings in the
+                           menu. Your site starts with the usual recipe categories (Desserts, Soups, ...) - change
+                           those from Recipe Categories.</small>
+                     </div>
+
+                     {% if not https_fixed_by %}
+                     <p class="small text-muted">
+                        {% if using_https %}
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        This site uses https://, so logins will only ever be sent securely.
+                        {% else %}
+                        This site is being reached with plain http://. That's fine on a home network;
+                        on the internet, add https:// (most hosts offer it free), then turn on
+                        <code>https</code> in settings.toml.
+                        {% endif %}
+                     </p>
+                     {% endif %}
+
+                     <h2 class="h5 mt-4">Your account</h2>
+                     <div class="form-group">
+                        <label for="user_name">Your name</label>
+                        <input id="user_name" name="user_name" class="form-control" required
+                               autocomplete="name" value="{{ user_name or '' }}" placeholder="e.g. Jane">
+                     </div>
+                     <div class="form-group">
+                        <label for="user_email">Email <small class="text-muted">(you'll log in with this)</small></label>
+                        <input id="user_email" name="user_email" type="email" class="form-control" required
+                               autocomplete="username" value="{{ user_email or '' }}">
+                     </div>
+                     <div class="form-group">
+                        <label for="password">Password <small class="text-muted">(at least {{ min_password }} characters)</small></label>
+                        <input id="password" name="password" type="password" class="form-control" required
+                               minlength="{{ min_password }}" autocomplete="new-password">
+                     </div>
+                     <div class="form-group">
+                        <label for="confirm_password">Password again</label>
+                        <input id="confirm_password" name="confirm_password" type="password" class="form-control" required
+                               minlength="{{ min_password }}" autocomplete="new-password">
+                     </div>
+                     <button type="submit" class="btn btn-primary btn-block">Create my site</button>
+                  </form>
+               </div>
+            </div>
+         </div>
+      </div>
+   </div>
+{% endblock %}

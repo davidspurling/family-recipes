@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+    <head>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>{% if page_title %}{{ page_title }} &middot; {% endif %}{{ title }}</title>
+
+      <!-- Icons: the built-in ones are made from static/images/icon.svg; RECIPE_ICON_DIR swaps in a site's own -->
+      <link rel="icon" href="{{ url_for('site_icon', name='favicon.ico') }}" sizes="16x16 32x32 48x48">
+      <link rel="icon" href="{{ url_for('site_icon', name='icon.svg') }}" type="image/svg+xml">
+      <link rel="apple-touch-icon" href="{{ url_for('site_icon', name='apple-touch-icon.png') }}">
+      <link rel="manifest" href="{{ url_for('web_manifest') }}">
+      <meta name="theme-color" content="#3b2a20">
+      <meta name="description" content="{{ page_description or ('Family recipes from ' ~ title) }}">
+
+      <!-- Everything third-party comes from one CDN (cdnjs), so the browser
+           only opens one extra connection; preconnect starts it early -->
+      <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
+      <!-- Bootstrap 4.5.2 styles -->
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.5.2/css/bootstrap.min.css"
+            integrity="sha512-MoRNloxbStBcD8z3M/2BmnT+rg4IsMxPkXaGh2zD6LGNNFE80W3onsAhRcMAMrSoyWL9xD7Ert0men7vR8LUZg=="
+            crossorigin="anonymous" referrerpolicy="no-referrer">
+      <!-- Font Awesome icons (free set). Loaded from cdnjs rather than a kit so
+           they also work on the local dev server. -->
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+            integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg=="
+            crossorigin="anonymous" referrerpolicy="no-referrer">
+
+      <!-- Scripts: "defer" lets the page show before they load; they still run
+           in this order (jQuery, Popper, Bootstrap), before any page script
+           that is also deferred (e.g. edit_recipe.js) -->
+      <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"
+              integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
+              crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+      <script defer src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.1/umd/popper.min.js"
+              integrity="sha512-ubuT8Z88WxezgSqf3RLuNi5lmjstiJcyezx34yIU2gAHonIi27Na7atqzUZCOoY4CExaoFumzOsFQ2Ch+I/HCw=="
+              crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+      <script defer src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.5.2/js/bootstrap.min.js"
+              integrity="sha512-M5KW3ztuIICmVIhjSqXe01oV2bpe248gOxqmlcYrEzAvws7Pw3z6BK0iGbrwvdrUQUhi3eXgtxp5I8PDo9YfjQ=="
+              crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+      <script>
+         // Gray out a form's submit button once it's sent, so a double click
+         // can't send it twice (the page is replaced by the response anyway)
+         function disableSubmit(form) {
+            var button = form.querySelector('[type="submit"]');
+            if (button) { setTimeout(function () { button.disabled = true; }, 0); }
+         }
+      </script>
+
+      <!-- Custom styles for this template -->
+      <link href="{{ url_for('static', filename='css/colors.css') }}" rel="stylesheet">
+      <link href="{{ url_for('static', filename='css/mystyles.css') }}" rel="stylesheet">
+   </head>
+
+   <body>
+      <nav class="navbar navbar-expand-lg navbar-dark site-navbar">
+         <a class="navbar-brand" href="{{ url_for('index') }}">{{ title }}</a>
+         <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+         </button>
+
+         <div class="collapse navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto">
+               {# Highlighted (and announced as the current page) only on the home page #}
+               {% set on_home = request.endpoint == 'index' %}
+               <li class="nav-item{% if on_home %} active{% endif %}">
+                 <a class="nav-link" href="{{ url_for('index') }}"{% if on_home %} aria-current="page"{% endif %}>Home</a>
+               </li>
+      
+               <li class="nav-item dropdown">
+                  <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                     Recipes
+                  </a>
+
+                  <!-- RECIPE DROPDOWN  -->
+                  <div class="dropdown-menu" aria-labelledby="navbarDropdown">            
+                     {% for item in categories %}
+                        <a class="dropdown-item" href="{{ url_for('list_recipes') }}?category={{ item }}">{{ item }}</a>
+                     {% endfor %}
+
+                     <div class="dropdown-divider"></div>
+                     <a class="dropdown-item" href="{{ url_for('edit_recipe') }}?recipe_id=new">New</a>
+                     <a class="dropdown-item" href="{{ url_for('import_recipe') }}">Import</a>
+                     {% if cookbook_available() %}
+                     <div class="dropdown-divider"></div>
+                     <a class="dropdown-item" href="{{ url_for('cookbook_download') }}"><i class="fa-solid fa-book"></i>&nbsp;Printable Cookbook (PDF)</a>
+                     {% endif %}
+                  </div> <!-- End Recipe Dropdown -->
+               </li>
+
+               {% if session['user_role'] == 'admin' %}
+               <!-- ADMIN DROPDOWN (admins only) -->
+               <li class="nav-item dropdown">
+                  <a class="nav-link dropdown-toggle" href="#" id="navbarAdminDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                     Admin
+                  </a>
+                  <div class="dropdown-menu" aria-labelledby="navbarAdminDropdown">
+                     <h6 class="dropdown-header">Content</h6>
+                     <a class="dropdown-item" href="{{ url_for('recipe_categories_page') }}">Recipe Categories</a>
+                     <a class="dropdown-item" href="{{ url_for('tags_page') }}">Tags</a>
+                     <a class="dropdown-item" href="{{ url_for('deleted_recipes_page') }}">Recently Deleted</a>
+                     <a class="dropdown-item" href="{{ url_for('cookbook_settings_page') }}">Printable Cookbook</a>
+                     <div class="dropdown-divider"></div>
+                     <h6 class="dropdown-header">Site</h6>
+                     <a class="dropdown-item" href="{{ url_for('users_page') }}">Users</a>
+                     <a class="dropdown-item" href="{{ url_for('site_settings_page') }}">Site Settings</a>
+                     <a class="dropdown-item" href="{{ url_for('download_everything_page') }}">Download Everything</a>
+                  </div>
+               </li>
+               {% endif %}
+            </ul>
+        
+            <ul class="navbar-nav ml-auto"> 
+               <!-- Search (inside an <li> - a list may only contain list items) -->
+               <li class="nav-item">
+               <form action="{{ url_for('list_recipes') }}" method="post" class="form-inline my-2 my-lg-0" role="search" id="searchForm"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="input-group">
+                     <input type="search" class="form-control" placeholder="Search" id="search" name="search" aria-label="Search" required>
+                     <div class="input-group-append">
+                        <button class="btn btn-outline-light" type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
+                     </div>
+                  </div>
+               </form>
+               </li>
+
+               <!-- Login -->
+               {% if session['user_email'] %}
+               <li class="nav-item dropdown">
+                  <a class="nav-link dropdown-toggle" href="#" id="navbarUserDropdown" role="button" aria-label="Account menu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                     <i class="fa-solid fa-user"></i>
+                  </a>
+                  <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarUserDropdown">
+                     {% if g.user_name %}
+                     <h6 class="dropdown-header">Signed in as {{ g.user_name }}</h6>
+                     <div class="dropdown-divider"></div>
+                     {% endif %}
+                     <a class="dropdown-item" href="{{ url_for('change_password') }}">Change Password</a>
+                     <a class="dropdown-item" href="{{ url_for('logout') }}">Logout</a>
+                  </div> <!-- End User Dropdown -->
+               </li>
+               {% else %}
+               <li class="nav-item active">
+                  <a class="nav-link" href="{{ url_for('login') }}">Login</a>
+               </li> 
+               {% endif %}
+            </ul>
+
+        </div>
+      </nav>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+         {% if messages %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+               {{ message }}
+               <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                  <span aria-hidden="true">&times;</span>
+               </button>
+            </div>
+            {% endfor %}
+         {% endif %}
+      {% endwith %}
+
+      <br />
+      <main id="main">
+      {% block content %}{% endblock %}
+      </main>
+   </body>
+</html>

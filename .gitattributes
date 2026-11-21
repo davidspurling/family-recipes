@@ -1,0 +1,15 @@
+# Text files use Linux (LF) line endings, whatever git's Windows settings
+# are: the site runs on Linux, and a CRLF in run.sh or a script's first line
+# stops it running.
+* text=auto eol=lf
+
+# Windows-only files keep Windows line endings
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+*.psd1 text eol=crlf
+
+# Binary
+*.png  binary
+*.ico  binary
+*.ttf  binary
+*.pdf  binary

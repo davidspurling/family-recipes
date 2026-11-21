@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container" style="max-width: 760px">
+      <h1 class="h3 mb-1">Printable Cookbook</h1>
+      <p class="text-muted">
+         Every recipe in one PDF, with a title page, contents and a divider for each category -
+         for printing and binding. It's only rebuilt when you press <em>Rebuild now</em>.
+      </p>
+
+      <!-- The current book -->
+      <div class="card mb-3">
+         <div class="card-body">
+            <h2 class="h5">The cookbook</h2>
+
+            {% if book %}
+            <p class="mb-2">
+               Built {{ book.built|when }}
+               {% if book.recipes %}&middot; {{ book.recipes }} recipes{% endif %}
+               &middot; {{ book.size|file_size }}
+               &middot; <a href="{{ url_for('cookbook_download') }}"><i class="fa-solid fa-book"></i> Open it</a>
+            </p>
+            {% if book.from_pc %}
+            <p class="small text-muted mb-2">This copy was built on a PC and uploaded, so the site can't tell what's changed since.</p>
+            {% elif book.changes %}
+            <div class="alert alert-warning py-2 mb-2">
+               <i class="fa-solid fa-triangle-exclamation"></i>
+               Out of date: {{ book.changes }} change{{ '' if book.changes == 1 else 's' }} since it was built.
+            </div>
+            {% elif book.changes == 0 %}
+            <p class="text-success mb-2"><i class="fa-solid fa-check"></i> Up to date with the recipes.</p>
+            {% endif %}
+            {% else %}
+            <p class="mb-2">There's no cookbook yet - build the first one below.</p>
+            {% endif %}
+
+            {% if building %}
+            <div class="alert alert-info py-2 mb-0" role="status">
+               <i class="fa-solid fa-spinner fa-spin"></i>
+               Building&hellip; started
+               {% if building.seconds < 60 %}{{ building.seconds }} seconds{% else %}{{ building.seconds // 60 }} min{% endif %} ago.
+               This page checks again by itself.
+            </div>
+            <script>setTimeout(function () { location.replace(location.href); }, 5000);</script>
+            {% else %}
+            {% if failed %}
+            <div class="alert alert-danger py-2 mb-2">
+               The last build ({{ failed_at|when }}) didn't finish: {{ failed }}
+               {% if book %}<br>The previous cookbook is still available.{% endif %}
+            </div>
+            {% endif %}
+            {% if can_build %}
+            <form method="post" onsubmit="disableSubmit(this)">
+               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+               <button type="submit" name="action" value="build" class="btn btn-primary">
+                  <i class="fa-solid fa-rotate"></i> Rebuild now
+               </button>
+               <small class="text-muted ml-2">Takes a minute or two - you can leave this page.</small>
+            </form>
+            {% else %}
+            <p class="small text-muted mb-0">
+               This server can't build the cookbook (WeasyPrint isn't installed). Build it on a PC
+               with <code>windows/make_cookbook.bat</code> and upload it instead.
+            </p>
+            {% endif %}
+            {% endif %}
+         </div>
+      </div>
+
+      <!-- Title page -->
+      <form method="post" onsubmit="disableSubmit(this)">
+         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+         <div class="card mb-3">
+            <div class="card-body">
+               <h2 class="h5">Title page</h2>
+               <div class="form-group">
+                  <label for="cookbook_title">Title</label>
+                  <input id="cookbook_title" name="cookbook_title" class="form-control" required
+                         maxlength="{{ text_max.cookbook_title }}" value="{{ words.cookbook_title }}">
+               </div>
+               <div class="form-group">
+                  <label for="cookbook_subtitle">Subtitle <small class="text-muted">(optional, under the title)</small></label>
+                  <input id="cookbook_subtitle" name="cookbook_subtitle" class="form-control"
+                         maxlength="{{ text_max.cookbook_subtitle }}" value="{{ words.cookbook_subtitle }}">
+               </div>
+               <div class="form-group mb-0">
+                  <label for="cookbook_dedication">Dedication <small class="text-muted">(optional, e.g. "For everyone who has ever asked for the recipe")</small></label>
+                  <textarea id="cookbook_dedication" name="cookbook_dedication" class="form-control" rows="2"
+                            maxlength="{{ text_max.cookbook_dedication }}">{{ words.cookbook_dedication }}</textarea>
+               </div>
+            </div>
+         </div>
+         <button type="submit" name="action" value="save" class="btn btn-outline-primary">Save title page</button>
+      </form>
+   </div>
+{% endblock %}

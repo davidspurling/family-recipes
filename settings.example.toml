@@ -1,0 +1,14 @@
+# Recipe site server settings.
+#
+# Copy this file to settings.toml in your data folder (default: data/) and
+# change what you like. Anything you leave out uses the default shown here.
+# The site picks up changes by itself - no restart needed.
+#
+# The site name, home page welcome line, tag colors and recipe categories
+# aren't here: an admin changes them from the menu (Site Settings, Recipe
+# Categories, Tags). They're kept in the database, so they're in its backups.
+
+# true if people reach the site with https:// (recommended on the internet).
+# Login cookies are then never sent over plain http. Leave false for a home
+# server that's only used with http:// on your own network.
+https = false

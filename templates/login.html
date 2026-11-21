@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+   <div class="container" class='col-sm-12'>
+      <div class="row justify-content-center">
+         <aside class="col-sm-4">
+            <div class="card">
+               <article class="card-body">
+                  <h1 class="card-title text-center mb-4 mt-1 h4">Sign in</h1>
+                  <hr>
+                  <p class="text-success text-center"></p>
+                     <form action="{{ url_for('auth_user') }}" method="post" onsubmit="disableSubmit(this)"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-group">
+                           <div class="input-group">
+                              <div class="input-group-prepend">
+                                 <span class="input-group-text"><i class="fa fa-user"></i></span>
+                              </div>
+                              <input name="user_email" class="form-control" placeholder="email" type="text" required autofocus autocomplete="username" aria-label="Email">
+                           </div> <!-- input-group.// -->
+                        </div> <!-- form-group// -->
+                        <div class="form-group">
+                           <div class="input-group">
+                              <div class="input-group-prepend">
+                                 <span class="input-group-text"><i class="fa fa-lock"></i></span>
+                              </div>
+                              <input name="password" class="form-control" placeholder="password" type="password" required autocomplete="current-password" aria-label="Password">
+                           </div> <!-- input-group.// -->
+                        </div> <!-- form-group// -->
+                        <div class="form-group">
+                           <button id="btn" type="submit" class="btn btn-primary btn-block">
+                              Login
+                           </button>
+                        </div> <!-- form-group// -->
+                    </form>
+                </article>
+            </div> <!-- card.// -->
+         </aside> <!-- col.// -->
+      </div> <!-- row.// -->
+   </div><!--/.container-->
+{% endblock %}

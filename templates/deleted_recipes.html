@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container">
+      <h1 class="h3 mb-1">Recently Deleted</h1>
+      <p class="text-muted">
+         Deleted recipes are kept here and can be put back. Restoring brings back the recipe, its
+         comments and history - but not its tags, which need adding again.
+      </p>
+
+      {% if recipes %}
+      <table class="table table-sm">
+         <tr>
+            <th>Recipe</th><th>Category</th><th>Author</th><th>Deleted</th>
+            <th><span class="sr-only">Actions</span></th>
+         </tr>
+         {% for r in recipes %}
+         <tr>
+            <td>
+               {{ r.name }}
+               {% if r.comments %}<small class="text-muted">&middot; {{ r.comments }} comment{{ '' if r.comments == 1 else 's' }}</small>{% endif %}
+               <details class="small mt-1">
+                  <summary class="text-primary">Preview</summary>
+                  <div class="row mt-1">
+                     <div class="col-sm-5">
+                        <strong>Ingredients</strong>
+                        <ul class="pl-3 mb-1">
+                           {% for item in r.ingredients %}
+                           <li{% if item.heading %} class="font-weight-bold" style="list-style: none"{% endif %}>{{ item.text }}</li>
+                           {% else %}<li class="text-muted" style="list-style: none">(none)</li>{% endfor %}
+                        </ul>
+                     </div>
+                     <div class="col-sm-7">
+                        <strong>Directions</strong>
+                        <ol class="pl-3 mb-1">
+                           {% for step in r.directions %}
+                           <li{% if step.heading %} class="font-weight-bold" style="list-style: none"{% endif %}>{{ step.text }}</li>
+                           {% else %}<li class="text-muted" style="list-style: none">(none)</li>{% endfor %}
+                        </ol>
+                     </div>
+                  </div>
+               </details>
+            </td>
+            <td>{{ r.category }}</td>
+            <td>{{ r.author }}</td>
+            <td class="text-nowrap">{{ r.deleted_at }}</td>
+            <td>
+               <form action="{{ url_for('restore_recipe') }}" method="post" class="m-0"
+                     onsubmit='return confirm({{ ("Restore " ~ r.name ~ "?")|tojson }});'>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="recipe_id" value="{{ r.id }}">
+                  <button type="submit" class="btn btn-sm btn-success">Restore</button>
+               </form>
+            </td>
+         </tr>
+         {% endfor %}
+      </table>
+      <p class="text-muted small">Times are UTC (the server's clock).</p>
+      {% else %}
+      <p>Nothing has been deleted.</p>
+      {% endif %}
+   </div>
+{% endblock %}

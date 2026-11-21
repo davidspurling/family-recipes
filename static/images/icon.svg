@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">
+  <!-- The site icon: an open cookbook with a ribbon bookmark.
+       Master drawing for every icon size. -->
+  <rect width="144" height="144" fill="#000"/>
+  <path fill="#fff" d="M70 34 C56 26 36 24 16 28 L16 116 C36 112 56 114 70 122 Z"/>
+  <path fill="#fff" d="M74 34 C88 26 108 24 128 28 L128 116 C108 112 88 114 74 122 Z"/>
+  <g stroke="#000" stroke-width="4" stroke-linecap="round" opacity="0.25">
+    <path d="M28 48 L58 50 M28 62 L58 64 M28 76 L58 78 M28 90 L50 92"/>
+    <path d="M86 70 L116 68 M86 84 L116 82 M86 98 L108 96"/>
+  </g>
+  <path fill="#ff8c1a" d="M100 27 L112 26 L112 58 L106 52 L100 58 Z"/>
+</svg>

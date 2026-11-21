@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container col-sm-10">
+
+      {% if edit_user %}
+      <!-- Edit one user -->
+      <div class="card mb-4">
+         <div class="card-body">
+            <h1 class="card-title h5">Edit {{ edit_user.name }} <small class="text-muted">{{ edit_user.email }}</small></h1>
+            {% set is_self = edit_user.email|lower == session['user_email']|lower %}
+
+            <form method="post">
+               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+               <input type="hidden" name="action" value="update">
+               <input type="hidden" name="user_email" value="{{ edit_user.email }}">
+               <div class="form-row align-items-center">
+                  <div class="col-md-4 form-group">
+                     <label for="edit_name">Name</label>
+                     <input id="edit_name" name="user_name" class="form-control" value="{{ edit_user.name }}" required>
+                  </div>
+                  <div class="col-md-4 form-group">
+                     <label for="edit_role">Role</label>
+                     <select id="edit_role" name="user_role" class="form-control" {% if is_self %}disabled{% endif %}>
+                        {% for role, description in roles.items() %}
+                        <option value="{{ role }}" {% if role == edit_user.role %}selected{% endif %}>{{ role }} - {{ description }}</option>
+                        {% endfor %}
+                     </select>
+                     {% if is_self %}<input type="hidden" name="user_role" value="{{ edit_user.role }}">{% endif %}
+                  </div>
+                  <div class="col-md-2 form-group">
+                     <div class="form-check mt-md-4">
+                        <input id="edit_active" name="active" type="checkbox" class="form-check-input"
+                               {% if edit_user.active %}checked{% endif %} {% if is_self %}disabled{% endif %}>
+                        <label for="edit_active" class="form-check-label">Active</label>
+                        {% if is_self %}<input type="hidden" name="active" value="on">{% endif %}
+                     </div>
+                  </div>
+                  <div class="col-md-auto form-group">
+                     <button type="submit" class="btn btn-primary mt-md-4">Save</button>
+                  </div>
+               </div>
+               {% if is_self %}<small class="text-muted">You can't change your own role or deactivate yourself.</small>{% endif %}
+            </form>
+
+            <hr>
+
+            <form method="post" onsubmit='return confirm({{ ("Reset the password for " ~ edit_user.name ~ "?")|tojson }});'>
+               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+               <input type="hidden" name="action" value="reset_password">
+               <input type="hidden" name="user_email" value="{{ edit_user.email }}">
+               <label for="reset_password">Reset password</label>
+               <div class="form-row">
+                  <div class="col-md-6 form-group">
+                     <input id="reset_password" name="password" class="form-control" type="text"
+                               minlength="{{ min_password }}" placeholder="new password (at least {{ min_password }} characters)" required autocomplete="off">
+                     <a href="#" class="small" onclick="fillPassword('reset_password'); return false;">Generate a password</a>
+                  </div>
+                  <div class="col-md-auto form-group">
+                     <button type="submit" class="btn btn-warning">Reset</button>
+                  </div>
+               </div>
+               <small class="text-muted">Copy the new password before resetting - you'll need to give it to them.</small>
+            </form>
+
+            <div class="mt-3"><a href="{{ url_for('users_page') }}">&larr; Back to all users</a></div>
+         </div>
+      </div>
+
+      {% else %}
+      <!-- Add a user -->
+      <div class="card mb-4">
+         <div class="card-body">
+            <h1 class="card-title h5">Add a user</h1>
+            <form method="post">
+               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+               <input type="hidden" name="action" value="create">
+               <div class="form-row">
+                  <div class="col-md-5 form-group">
+                     <input name="user_email" class="form-control" type="email" placeholder="email" required>
+                  </div>
+                  <div class="col-md-4 form-group">
+                     <input name="user_name" class="form-control" placeholder="name" required>
+                  </div>
+                  <div class="col-md-3 form-group">
+                     <select name="user_role" class="form-control" required aria-label="Role">
+                        {% for role, description in roles.items() %}
+                        <option value="{{ role }}" title="{{ description }}">{{ role }}</option>
+                        {% endfor %}
+                     </select>
+                  </div>
+               </div>
+               <div class="form-row">
+                  <div class="col-md-5 form-group">
+                     <input id="new_password" name="password" class="form-control" type="text"
+                               minlength="{{ min_password }}" placeholder="password (at least {{ min_password }} characters)" required autocomplete="off">
+                     <a href="#" class="small" onclick="fillPassword('new_password'); return false;">Generate a password</a>
+                  </div>
+                  <div class="col-md-auto form-group">
+                     <button type="submit" class="btn btn-primary">Add User</button>
+                  </div>
+               </div>
+            </form>
+         </div>
+      </div>
+      {% endif %}
+
+      <!-- All users -->
+      <table class="table table-sm table-striped">
+         <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
+         {% for user in users %}
+         <tr {% if not user.active %}class="text-muted"{% endif %}>
+            <td>{{ user.name }}</td>
+            <td>{{ user.email }}</td>
+            <td>{{ user.role }}</td>
+            <td>{% if user.active %}Active{% else %}<span class="badge badge-secondary">Deactivated</span>{% endif %}</td>
+            <td><a href="{{ url_for('users_page', user=user.email) }}">Edit</a></td>
+         </tr>
+         {% endfor %}
+      </table>
+
+   </div><!--/.container-->
+
+   <script>
+      // Fill a password box with a random, easy-to-read password
+      function fillPassword(id) {
+         const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+         const values = crypto.getRandomValues(new Uint32Array(12));
+         document.getElementById(id).value = Array.from(values, v => chars[v % chars.length]).join("");
+      }
+   </script>
+{% endblock %}
