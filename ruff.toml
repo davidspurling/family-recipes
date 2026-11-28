@@ -1,7 +1,7 @@
 # Ruff (the linter) settings. Check everything with:  ruff check .
 # GitHub Actions runs the same check on every push (.github/workflows/tests.yml).
 line-length = 120
-target-version = "py311"            # the server's Python
+target-version = "py312"            # the server's Python
 extend-exclude = ["local_data", "tools"]
 
 [lint]

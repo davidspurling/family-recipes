@@ -5,7 +5,7 @@
 A small, private-feeling website for one family's recipes: everyone can find
 them, add their own, leave notes, and print them - from any phone or computer.
 
-**Built with:** Python 3.11, Flask, SQLite, Jinja templates, Bootstrap 4,
+**Built with:** Python 3.12, Flask, SQLite, Jinja templates, Bootstrap 4,
 jQuery, WeasyPrint (PDF cookbook), Gunicorn, and pytest (568 tests).
 
 **In use:** it has run our family's real recipe collection since 2015 -
@@ -134,7 +134,7 @@ Another recipe app is probably a better fit if you:
 
 ## Running your own copy
 
-You'll need **Python 3.11 or newer**.
+You'll need **Python 3.12 or newer**.
 
 ### Try it on your computer
 
@@ -257,7 +257,7 @@ The code is checked with [Ruff](https://docs.astral.sh/ruff/) (settings in
 .venv/bin/ruff check .
 ```
 
-GitHub Actions runs both on every push, on Python 3.11 like the live server
+GitHub Actions runs both on every push, on Python 3.12 like the live server
 ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)); the badge at
 the top shows the latest result.
 

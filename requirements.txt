@@ -1,5 +1,5 @@
-# Exact package versions installed in the server's my_env (Python 3.11),
-# read from the server on 2026-11-11. Install locally with:
+# Exact package versions installed in the server's .venv (Python 3.12),
+# rebuilt on the server on 2026-11-27. Install locally with:
 #   .venv\Scripts\python -m pip install -r requirements.txt
 #
 # When upgrading a package, upgrade it on the server too and update this file,
