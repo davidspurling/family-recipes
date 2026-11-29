@@ -6,7 +6,7 @@ A small, private-feeling website for one family's recipes: everyone can find
 them, add their own, leave notes, and print them - from any phone or computer.
 
 **Built with:** Python 3.12, Flask, SQLite, Jinja templates, Bootstrap 4,
-jQuery, WeasyPrint (PDF cookbook), Gunicorn, and pytest (568 tests).
+jQuery, WeasyPrint (PDF cookbook), Pillow (pictures), Gunicorn, and pytest (613 tests).
 
 **In use:** it has run our family's real recipe collection since 2015 -
 about 400 recipes shared across several households.
@@ -50,6 +50,8 @@ so the code favors being easy to read and change over being clever.
   out, and the screen stays on while the recipe is open
 - Section headings within a recipe ("Cake", "Frosting")
 - A family story with each recipe - where it came from, who made it
+- A picture of the original: a photo or scan of the handwritten card or
+  cookbook page, kept with the typed recipe
 
 **Adding recipes**
 - Type them in, or import from a recipe website by pasting its address
@@ -65,8 +67,9 @@ so the code favors being easy to read and change over being clever.
   dividers - rebuilt from the admin menu whenever you like
 - "Download everything": every recipe with its tags and comments as
   schema.org JSON (the standard format other recipe apps read), plus the
-  cookbook PDF, in one ZIP - so the family keeps its recipes if the site
-  ever goes away. No accounts or email addresses are included.
+  cookbook PDF and the pictures of the original recipes, in one ZIP - so the
+  family keeps its recipes if the site ever goes away. No accounts or email
+  addresses are included.
 
 **Family features**
 - Comments on recipes ("I used half the sugar - still great!"), visible only
@@ -92,7 +95,8 @@ Another recipe app is probably a better fit if you:
 - **Need recipes to be private.** Here, anyone with the address can *read*
   recipes (only adding, editing and comments need a login). That's handy for
   sharing a recipe with a friend, but it isn't the place for anything secret.
-- **Want photos of every dish.** Recipes are text only for now.
+- **Want photos of every dish.** A recipe can carry a picture of its
+  original card, but the site isn't built around food photos.
 - **Want a phone app** that works offline. This is a website; it works on
   phones, but needs a connection.
 
@@ -120,14 +124,21 @@ Another recipe app is probably a better fit if you:
   separate background program (a big book takes a minute or two), and only
   when an admin asks - never automatically. It includes the open-license
   Lora font so it looks the same on any server.
-- **Settings in one data folder.** The database, activity log, secret key
-  and optional `settings.toml` all live in one folder, so moving or backing
+- **Settings in one data folder.** The database, pictures, activity log,
+  secret key and optional `settings.toml` all live in one folder, so moving or backing
   up the site means one folder. The site name, categories and tags are
   changed from the admin menu, not config files.
 - **Security basics built in:** slow salted password hashes (scrypt),
   a pause after repeated wrong passwords, protection against forged forms,
   secure login cookies, logins ending when a password changes, and recipe
   imports that refuse addresses on the server's own network.
+- **Pictures made safe on upload.** Every picture of an original recipe is
+  opened and saved again with [Pillow](https://python-pillow.org/): anything
+  that isn't really a picture is refused, phone photos are turned the right
+  way up and shrunk to a size that's quick to load but still shows the
+  handwriting, and the hidden data phones add - including where the photo
+  was taken - is left out. The pictures are files beside the database, not
+  inside it, so the database stays small.
 - **Honest view counts.** A view is counted by a tiny script on the recipe
   page, once per visit, so search engines and scrapers don't inflate the
   "most viewed" list.
@@ -198,7 +209,9 @@ a new password from the server's command line.
 
 [`scripts/backup_db.sh`](scripts/backup_db.sh) makes a safe copy of the
 database (even while the site is in use), checks the copy is readable, and
-deletes copies older than two weeks. It reads where things are from
+deletes copies older than two weeks. It also copies any new pictures of
+original recipes into the backup folder (a picture never changes, so one
+copy each is enough). It reads where things are from
 `server.env` (`RECIPE_BACKUP_DIR`, `RECIPE_BACKUP_KEEP_DAYS`). It needs the
 `sqlite3` command, which most Linux hosts have.
 
@@ -270,7 +283,7 @@ Each kind of file has one home:
 | `app.py` | Every page and action |
 | `config.py` | Settings and where data is kept |
 | `run.sh`, `server.env.example` | Starting the site on a server, and that server's own settings (copied to `server.env`, not in git) |
-| `helpers/` | Everything else the site does, one module per subject: recipes and their history, users, tags, categories, site settings, importing, the printable cookbook, the download-everything ZIP |
+| `helpers/` | Everything else the site does, one module per subject: recipes and their history, pictures of original recipes, users, tags, categories, site settings, importing, the printable cookbook, the download-everything ZIP |
 | `templates/` | Pages (one per page, named like its address: `/tags` is `tags.html`) |
 | `static/` | Styles, scripts and icons; `css/colors.css` is the one set of colors the web pages, printed recipes, recipe cards and cookbook PDF all use |
 | `cookbook_layout/` | The printable cookbook's layout, styles and font |

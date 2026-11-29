@@ -4,7 +4,8 @@
    <div class="container">
 
       <!-- <form id="editForm" role="form" class="form-horizontal" on_submit="return checkName()" action="{{ url_for('save_recipe') }}" method="post"> -->
-      <form id="editForm" role="form" class="form-horizontal" action="{{ url_for('save_recipe') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <form id="editForm" role="form" class="form-horizontal" action="{{ url_for('save_recipe') }}" method="post"
+            enctype="multipart/form-data" data-max-upload-bytes="{{ max_upload_mb * 1024 * 1024 }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
          <h1 class="h2">Edit Recipe</h1>
 
       <input type='hidden' name='uuid' class='form-control' value = '{{ recipe.uuid }}'>
@@ -47,6 +48,34 @@
             <h2 class="h6">Story <small class="text-muted">(optional - where it came from, memories, tips)</small></h2>
             <textarea name="story" class="form-control" rows="3" maxlength="4000"
                       placeholder="e.g. From Grandma Jean, 1970s. She made this every Christmas Eve - the secret is the extra nutmeg.">{{ recipe.story or '' }}</textarea>
+         </div>
+
+         <!-- Pictures of the original: added and removed here, saved with the recipe -->
+         <div class="form-group original-pictures">
+            <h2 class="h6"><label for="image" class="m-0">Original recipe</label>
+               <small class="text-muted">(optional - a photo or scan of the handwritten card or cookbook page)</small></h2>
+            {% for image in images %}
+            <figure class="original-picture">
+               <img src="{{ url_for('recipe_image', image_id=image.id) }}" class="img-thumbnail"
+                    alt="The original recipe{% if images|length > 1 %} (picture {{ loop.index }} of {{ images|length }}){% endif %}">
+               <div class="form-check small mt-1">
+                  <input class="form-check-input" type="checkbox" name="remove_image" value="{{ image.id }}" id="remove_image_{{ image.id }}">
+                  <label class="form-check-label" for="remove_image_{{ image.id }}">Remove when saved</label>
+               </div>
+            </figure>
+            {% endfor %}
+            {% if images|length < max_images %}
+            <input type="file" id="image" name="image" accept="image/jpeg,image/png" multiple class="form-control-file"
+                   aria-describedby="image_note">
+            <small id="image_note" class="form-text text-muted">
+               JPEG or PNG, up to {{ max_images }} pictures per recipe (both sides of a card, say), {{ max_upload_mb }} MB
+               in all. Everyone who can see the recipe can see its pictures.
+            </small>
+            {% else %}
+            <small class="form-text text-muted">
+               This recipe has {{ max_images }} pictures, the most it can have - tick Remove on one and save to make room.
+            </small>
+            {% endif %}
          </div>
       </div>
 
@@ -137,6 +166,22 @@
       </form>
 
    </div><!--/.container-->
+
+   <script>
+      // Pictures too big to upload: say so before sending, so nothing typed is
+      // lost (a form the site refuses as too big can't be shown again)
+      document.getElementById("editForm").addEventListener("submit", function (event) {
+         var form = event.target;
+         var input = form.querySelector("input[type=file]");
+         if (!input) return;
+         var total = 0;
+         for (var i = 0; i < input.files.length; i++) total += input.files[i].size;
+         if (total > Number(form.dataset.maxUploadBytes)) {
+            event.preventDefault();
+            alert("Those pictures are too big - up to {{ max_upload_mb }} MB in all. Choose fewer or smaller ones.");
+         }
+      });
+   </script>
 
    <!-- deferred so it runs after jQuery (also deferred, in base.html) -->
    <script defer src="{{ url_for('static', filename='js/edit_recipe.js') }}"></script>

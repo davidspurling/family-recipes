@@ -11,8 +11,8 @@ from datetime import datetime, timedelta
 
 from flask import Flask, flash, g, render_template, url_for, request, redirect, session, send_file, send_from_directory
 
-from helpers import (categories, cookbook, db_setup, export, recipe_history, recipe_lines, request_db,
-                     site_settings, tags)
+from helpers import (categories, cookbook, db_setup, export, recipe_history, recipe_images, recipe_lines,
+                     request_db, site_settings, tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
 from helpers.jinja_functions import get_user_name
 from helpers.recipe_db import RecipeDB
@@ -41,6 +41,10 @@ app.permanent_session_lifetime = timedelta(days=config.LOGIN_DAYS)
 # Let browsers keep CSS, scripts and images for a day instead of re-checking
 # them on every page view
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = timedelta(days=1)
+
+# The largest form the site takes - a picture of an original recipe is the
+# only big one. Anything larger is refused before it's read (upload_too_big).
+app.config['MAX_CONTENT_LENGTH'] = config.MAX_UPLOAD_MB * 1024 * 1024
 
 
 @app.url_defaults
@@ -160,6 +164,14 @@ def check_csrf():
         return redirect(same_site_referrer())
 
 
+@app.errorhandler(413)
+def upload_too_big(error):
+    # A form bigger than MAX_CONTENT_LENGTH: in practice, huge picture files.
+    # The edit page checks the size before sending, so this is rare.
+    flash(f"The pictures were too big - up to {config.MAX_UPLOAD_MB} MB in all. Nothing was saved.", "danger")
+    return redirect(same_site_referrer())
+
+
 @app.after_request
 def security_headers(response):
     # Browsers: don't guess file types; don't let other sites show these pages
@@ -188,7 +200,7 @@ def site_needs_setup():
 
 
 # Files every visitor gets as they are, without the setup and login checks
-PLAIN_FILES = ('static', 'robots_txt', 'web_manifest', 'site_icon')
+PLAIN_FILES = ('static', 'robots_txt', 'web_manifest', 'site_icon', 'recipe_image')
 
 
 @app.before_request
@@ -502,6 +514,15 @@ def list_recipes():
     return render_template('list_recipes.html', data=result, page_title=page_title)
 
 
+def editor_page(recipe, saved, page_title, **extra):
+    """The recipe editor, with the recipe's pictures of the original."""
+    images = []
+    if saved:
+        images = recipe_images.for_recipe(request_db.connection(), recipe['uuid'])
+    return render_template('edit_recipe.html', recipe=recipe, saved=saved, page_title=page_title, images=images,
+                           max_images=config.MAX_IMAGES_PER_RECIPE, max_upload_mb=config.MAX_UPLOAD_MB, **extra)
+
+
 @app.route("/edit_recipe")
 @login_required
 def edit_recipe():
@@ -541,8 +562,8 @@ def edit_recipe():
         return redirect(url_for('view', recipe_id=recipe_id))
 
     # Show the editor
-    return render_template('edit_recipe.html', recipe=recipe_json, saved=recipe_id.upper() != "NEW",
-                           page_title="Edit " + (recipe_json.get('name') or "New Recipe"))
+    return editor_page(recipe_json, saved=recipe_id.upper() != "NEW",
+                       page_title="Edit " + (recipe_json.get('name') or "New Recipe"))
 
 
 @app.route("/count_view", methods=['POST'])
@@ -619,8 +640,7 @@ def save_recipe():
                  "story": (request.form.get('story') or '').strip()[:4000]}
         recipe_db = RecipeDB(request_db.connection())
         saved = recipe_db.get_recipe_by_id(recipe_id) is not None
-        return render_template('edit_recipe.html', recipe=typed, saved=saved,
-                               page_title="Edit " + (recipe_name or "Recipe"))
+        return editor_page(typed, saved=saved, page_title="Edit " + (recipe_name or "Recipe"))
 
     # Only the site's own categories (the form only offers those), spelt as listed
     listed = categories.matching(category[0], current_categories())
@@ -656,6 +676,13 @@ def save_recipe():
         flash("Must be author or admin to edit recipe", "danger")
         return redirect(url_for('view', recipe_id=recipe_id))
 
+    # Pictures of the original to add and remove - checked before anything is
+    # saved, so a bad picture leaves the recipe as it was
+    try:
+        new_pictures, remove_ids = picture_changes(recipe_id)
+    except recipe_images.ImageProblem as e:
+        return show_again(f"{e}. Nothing was saved - choose the picture again and press Save.")
+
     # Put the form's values into the recipe
     recipe_json['recipeCategory'] = listed
     recipe_json['name'] = recipe_name
@@ -668,26 +695,68 @@ def save_recipe():
         recipe_json['story'] = story
     else:
         recipe_json.pop('story', None)
-    # Nothing changed - don't add an empty version to the history
-    if not is_new and recipe_history.same_content(recipe_json, old_recipe):
-        return redirect(url_for('view', recipe_id=recipe_id))
+    # Only the pictures changed (or nothing did): don't add an empty version
+    # to the history
+    text_changed = is_new or not recipe_history.same_content(recipe_json, old_recipe)
 
-    recipe_json['dateModified'] = formatted_timestamp
-    recipe_json['modifiedBy'] = session.get('user_email')
+    if text_changed:
+        recipe_json['dateModified'] = formatted_timestamp
+        recipe_json['modifiedBy'] = session.get('user_email')
+        recipe_db.upsert_recipe(recipe_id, json.dumps(recipe_json))
 
-    # Save it
-    recipe_string = json.dumps(recipe_json)
-    recipe_db.upsert_recipe(recipe_id, recipe_string)
+        if is_new:
+            log_activity("ADDED", recipe_json)
+        elif old_name != recipe_name:
+            log_activity("EDITED", recipe_json, f'renamed from "{old_name}"')
+        else:
+            log_activity("EDITED", recipe_json)
 
-    if is_new:
-        log_activity("ADDED", recipe_json)
-    elif old_name != recipe_name:
-        log_activity("EDITED", recipe_json, f'renamed from "{old_name}"')
-    else:
-        log_activity("EDITED", recipe_json)
+    # The pictures, once the recipe they belong to is saved
+    con = request_db.connection()
+    for image_id in remove_ids:
+        recipe_images.remove(con, config.RECIPE_IMAGE_DIR, image_id)
+    for jpeg in new_pictures:
+        recipe_images.add(con, config.RECIPE_IMAGE_DIR, recipe_id, session['user_email'], jpeg)
+    if remove_ids:
+        log_activity("PICTURE", recipe_json, f"removed {len(remove_ids)}")
+    if new_pictures:
+        log_activity("PICTURE", recipe_json, f"added {len(new_pictures)}")
 
     # Return to recipe view page
     return redirect(url_for('view', recipe_id=recipe_id))
+
+
+def picture_changes(recipe_id):
+    """What the edit form does to the recipe's pictures of the original:
+    (the new pictures as JPEG bytes, ids of pictures to remove). Raises
+    ImageProblem if a new one can't be used or there would be too many."""
+    con = request_db.connection()
+    current_ids = [image['id'] for image in recipe_images.for_recipe(con, recipe_id)]
+
+    # Only this recipe's own pictures can be removed from its form
+    remove_ids = []
+    for value in request.form.getlist('remove_image'):
+        try:
+            image_id = int(value)
+        except ValueError:
+            continue
+        if image_id in current_ids and image_id not in remove_ids:
+            remove_ids.append(image_id)
+
+    uploads = []
+    for upload in request.files.getlist('image'):
+        if upload.filename:              # the browser sends an empty one when none was chosen
+            uploads.append(upload)
+    if len(current_ids) - len(remove_ids) + len(uploads) > config.MAX_IMAGES_PER_RECIPE:
+        raise recipe_images.ImageProblem(f"A recipe can have up to {config.MAX_IMAGES_PER_RECIPE} pictures")
+
+    new_pictures = []
+    for upload in uploads:
+        try:
+            new_pictures.append(recipe_images.prepare(upload.stream, config.IMAGE_LONG_EDGE))
+        except recipe_images.ImageProblem as e:
+            raise recipe_images.ImageProblem(f"{upload.filename}: {e}") from None
+    return new_pictures, remove_ids
 
 
 @app.route("/view_recipe")
@@ -733,7 +802,8 @@ def view():
                            ingredients=recipe_lines.items(recipe_json.get('recipeIngredient')),
                            directions=recipe_lines.items(recipe_json.get('recipeInstruction')),
                            used_tags=used_tags, aval_tags=aval_tags, has_history=has_history,
-                           comments=comments)
+                           comments=comments,
+                           images=recipe_images.for_recipe(request_db.connection(), recipe_id))
 
 
 # ---------------------------------------------------------------- comments
@@ -809,6 +879,22 @@ def delete_comment():
     log_activity("UNCOMMENT", recipe_json, extra)
     flash("Comment deleted", "success")
     return comment_back(comment['recipe_id'])
+
+
+# ---------------------------------------------------------------- original recipe pictures
+# A photo or scan of the original card or cookbook page (helpers/recipe_images.py).
+# Everyone sees them, like the recipe. They're added and removed on the edit
+# page, saved with the recipe (save_recipe and picture_changes).
+@app.route("/recipe_image/<int:image_id>")
+def recipe_image(image_id):
+    # Only pictures of recipes that are on the site (not deleted ones)
+    con = request_db.connection()
+    image = recipe_images.get(con, image_id)
+    if image is None or RecipeDB(con).get_recipe_by_id(image['recipe_id']) is None:
+        return "Not found", 404
+    # A picture never changes (a new one gets a new address), so browsers keep it
+    return send_from_directory(config.RECIPE_IMAGE_DIR, image['file_name'], mimetype="image/jpeg",
+                               max_age=int(timedelta(days=30).total_seconds()))
 
 
 # ---------------------------------------------------------------- recently deleted
@@ -988,8 +1074,7 @@ def import_recipe():
             flash("Couldn't find a recipe at that URL", "danger")
             return render_template('import_recipe.html', page_title="Import Recipe")
 
-        return render_template('edit_recipe.html', recipe=recipe_json, saved=False, imported=True,
-                               page_title="Import Recipe")
+        return editor_page(recipe_json, saved=False, page_title="Import Recipe", imported=True)
 
     # Show the import page
     return render_template('import_recipe.html', page_title="Import Recipe")
@@ -1325,13 +1410,15 @@ def cookbook_settings_page():
 @app.route("/download_everything")
 @admin_required("download everything")
 def download_everything_page():
-    recipe_count = len(RecipeDB(request_db.connection()).get_all_recipes())
+    con = request_db.connection()
+    recipe_count = len(RecipeDB(con).get_all_recipes())
+    picture_count = len(recipe_images.all_images(con))
     built = None
     pdf = current_cookbook()
     if pdf:
         built = datetime.fromtimestamp(os.path.getmtime(pdf))
     return render_template('download_everything.html', page_title="Download Everything",
-                           recipe_count=recipe_count, cookbook_built=built)
+                           recipe_count=recipe_count, picture_count=picture_count, cookbook_built=built)
 
 
 @app.route("/download_everything/zip")
@@ -1344,7 +1431,9 @@ def download_everything_zip():
     settings = current_site_settings()
     # A temporary file rather than memory: the cookbook PDF can be large
     zip_file = tempfile.TemporaryFile()
-    export.write_zip(zip_file, recipes, settings["site_name"], current_cookbook(), settings["cookbook_title"])
+    pictures = export.original_pictures(request_db.connection(), config.RECIPE_IMAGE_DIR)
+    export.write_zip(zip_file, recipes, settings["site_name"], current_cookbook(), settings["cookbook_title"],
+                     pictures)
     zip_file.seek(0)
     activity_log.info(f'{"DOWNLOAD":<8} everything ({len(recipes)} recipes) by {session.get("user_email")}')
     name = f'{export.safe_file_name(settings["site_name"])} {datetime.now():%Y-%m-%d}.zip'

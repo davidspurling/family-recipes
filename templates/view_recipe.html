@@ -68,6 +68,24 @@
          </div>
       </div>
 
+      <!-- Pictures of the original recipe (the handwritten card, the cookbook
+           page): everyone sees them; they're added and removed on the edit
+           page. Not printed - the printout is the typed recipe. -->
+      {% if images %}
+      <div class="hidden-print original-recipe mt-4" id="original">
+         <h2 class="h5"><i class="fa-regular fa-image"></i>&nbsp;Original recipe</h2>
+         <hr />
+         {% for image in images %}
+         <figure class="original-picture">
+            <a href="{{ url_for('recipe_image', image_id=image.id) }}" target="_blank" title="Open the full-size picture">
+               <img src="{{ url_for('recipe_image', image_id=image.id) }}" loading="lazy" class="img-thumbnail"
+                    alt="The original recipe{% if images|length > 1 %} (picture {{ loop.index }} of {{ images|length }}){% endif %}">
+            </a>
+         </figure>
+         {% endfor %}
+      </div>
+      {% endif %}
+
       <!-- Printed page only: a closing flourish -->
       <div class="print-only print-footer">&#10086;&ensp;{{ title }}&ensp;&#10086;</div>
 

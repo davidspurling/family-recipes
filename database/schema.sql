@@ -100,6 +100,18 @@ CREATE TABLE IF NOT EXISTS recipe_comments_tbl(
 );
 CREATE INDEX IF NOT EXISTS idx_recipe_comments_recipe_id ON recipe_comments_tbl (recipe_id);
 
+-- Pictures of the original recipe (a photo or scan of the handwritten card).
+-- The picture itself is a file in config.RECIPE_IMAGE_DIR; file_name is its
+-- name there. Kept when a recipe is deleted, so a restore brings them back. --
+CREATE TABLE IF NOT EXISTS recipe_images_tbl(
+   image_id INTEGER PRIMARY KEY AUTOINCREMENT,
+   recipe_id TEXT NOT NULL,
+   file_name TEXT NOT NULL UNIQUE,
+   uploaded_by TEXT NOT NULL,
+   uploaded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recipe_images_recipe_id ON recipe_images_tbl (recipe_id);
+
 -- Site settings changed on the Site Settings page (site name, welcome
 -- line): one row each, the value as JSON. Starting values are added
 -- by the app (helpers/site_settings.py). --

@@ -17,6 +17,7 @@ Everything the site stores lives in one data folder (default: ./data):
    settings.toml   optional server settings (https)
    cookbook.pdf    the printable cookbook, when an admin builds it (kept next
                    to recipe.db, wherever that is)
+   recipe_images/  pictures of the original recipes (also next to recipe.db)
 
 Environment variables:
    RECIPE_DATA_DIR         the data folder
@@ -25,6 +26,7 @@ Environment variables:
    RECIPE_LOG_DIR          log folder         (default: <data>/logs)
    RECIPE_SECRET_KEY_FILE  secret key file    (default: <data>/secret_key)
    RECIPE_COOKBOOK         cookbook PDF       (default: cookbook.pdf next to the database)
+   RECIPE_IMAGE_DIR        recipe pictures    (default: recipe_images next to the database)
    SECRET_KEY              the secret key itself, instead of a file
    RECIPE_HTTPS            1 when the site is served over HTTPS
 """
@@ -195,6 +197,11 @@ ACTIVITY_LOG = os.path.join(LOG_DIR, "recipe_activity.log")
 COOKBOOK_PDF = os.path.abspath(os.environ.get("RECIPE_COOKBOOK")
                                or os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "cookbook.pdf"))
 
+# Pictures of the original recipes (a photo or scan of the handwritten card),
+# also next to the database by default
+RECIPE_IMAGE_DIR = os.path.abspath(os.environ.get("RECIPE_IMAGE_DIR")
+                                   or os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "recipe_images"))
+
 
 # ---------------------------------------------------------------- icons
 # The site's icons (browser tab, phone home screen). The built-in ones are an
@@ -265,6 +272,15 @@ LOGIN_DAYS = 30
 # this many minutes
 MAX_LOGIN_FAILURES = 5
 LOGIN_PAUSE_MINUTES = 15
+
+# Pictures of the original recipe: the most one save of the edit page can
+# upload, all pictures together (a phone photo is usually 2-8 MB), how many a
+# recipe can have (e.g. both sides of a card), and the longest side, in
+# pixels, a picture is shrunk to when saved - plenty to read handwriting, a
+# few hundred KB each
+MAX_UPLOAD_MB = 40
+MAX_IMAGES_PER_RECIPE = 4
+IMAGE_LONG_EDGE = 2000
 
 # What a new recipe starts as
 NEW_RECIPE_TEMPLATE = os.path.join(BASE_DIR, "database", "new_recipe.json")

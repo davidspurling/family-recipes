@@ -17,6 +17,12 @@
                   in <strong>schema.org Recipe</strong> format: the standard format recipe websites and apps
                   use, so other recipe apps can import them. It's plain text that any text editor can open.
                </li>
+               {% if picture_count %}
+               <li>
+                  {{ picture_count }} picture{{ '' if picture_count == 1 else 's' }} of the original recipes
+                  (the handwritten cards and cookbook pages), named after each recipe.
+               </li>
+               {% endif %}
                {% if cookbook_built %}
                <li>
                   The printable cookbook (PDF), as built {{ cookbook_built|when }}.

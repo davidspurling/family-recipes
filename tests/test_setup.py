@@ -33,7 +33,7 @@ def test_new_database_has_everything(tmp_path):
     path = tmp_path / "sub" / "new.db"           # folder doesn't exist yet either
     db_setup.init_db(str(path))
     assert {"recipe_tbl", "recipe_history_tbl", "recipe_tags_tbl", "recipe_views_tbl", "tag_tbl",
-            "users", "login_failures", "recipe_comments_tbl",
+            "users", "login_failures", "recipe_comments_tbl", "recipe_images_tbl",
             "recipe_history_tbl_trigger", "recipe_delete_trigger"} <= tables(str(path))
 
 

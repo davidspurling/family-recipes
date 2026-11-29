@@ -26,7 +26,7 @@ sys.path.insert(0, PROJECT_ROOT)
 # whatever settings the PC running them has
 import tempfile  # noqa: E402
 for _var in ["RECIPE_DB", "RECIPE_LOG_DIR", "RECIPE_COOKBOOK", "RECIPE_SECRET_KEY_FILE", "RECIPE_SETTINGS",
-             "RECIPE_ICON_DIR", "SECRET_KEY"]:
+             "RECIPE_ICON_DIR", "RECIPE_IMAGE_DIR", "SECRET_KEY"]:
     os.environ.pop(_var, None)
 os.environ["RECIPE_DATA_DIR"] = tempfile.mkdtemp(prefix="recipe_test_data_")
 
@@ -130,10 +130,11 @@ def starting_db(tmp_path_factory):
 @pytest.fixture
 def db_path(starting_db, tmp_path, monkeypatch):
     """A fresh database for one test (a copy of starting_db), wired into
-    the app's config."""
+    the app's config, with its own (empty) folder for recipe pictures."""
     path = str(tmp_path / "test_recipe.db")
     shutil.copyfile(starting_db, path)
     monkeypatch.setattr(config, "DB_PATH", path)
+    monkeypatch.setattr(config, "RECIPE_IMAGE_DIR", str(tmp_path / "recipe_images"))
     return path
 
 

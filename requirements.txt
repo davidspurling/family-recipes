@@ -8,6 +8,7 @@
 # --- Used directly by the app ---
 flask==3.1.2
 gunicorn==23.0.0              # server only (does not run on Windows)
+pillow==13.0.0                # checks, turns and shrinks pictures of original recipes
 scrape-schema-recipe==0.2.2   # recipe import from URLs
 weasyprint==70.0              # builds the printable cookbook (Admin > Printable Cookbook).
                               # Optional: without it the site works, but can't build the book.
@@ -22,7 +23,6 @@ brotli==1.2.1
 cffi==2.1.1
 cssselect2==0.10.1
 fonttools==4.68.0
-pillow==13.0.0
 pycparser==3.12
 pydyf==0.13.0
 pyphen==0.18.1
