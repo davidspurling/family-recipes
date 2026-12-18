@@ -31,9 +31,10 @@ logs/
 Thumbs.db
 .DS_Store
 
-# Claude Code: local settings, and its notes on this project (kept out of the public repo)
-.claude/settings.local.json
+# Claude Code: its settings and its notes on this project (kept out of the public repo)
+.claude/
 CLAUDE.md
+BACKLOG.md
 
 # Local build tool (WeasyPrint for the cookbook PDF) and the PC-built cookbook
 tools/

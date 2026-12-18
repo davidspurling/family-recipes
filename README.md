@@ -248,6 +248,9 @@ they're optional. Run them from the project folder, e.g. `windows\deploy.bat`.
   server where WeasyPrint can't be installed.
 - `dev_server.bat` runs the site locally against a copy of the live database
   in `local_data/`.
+- `get_live_db.bat` downloads a fresh copy of the live database into
+  `local_data/recipe.db` (same settings as `deploy.bat`), checks it, and
+  keeps the old copy in `local_data/backups/`.
 - `demo_server.bat` runs the demo site (made-up recipes) in `demo_data/`,
   making it first if needed, at http://127.0.0.1:5001 (beside `dev_server.bat`).
 - `test.bat` runs the tests.
