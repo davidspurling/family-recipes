@@ -34,8 +34,35 @@
       {% endif %}
 
       <div class="row">
-         <div class="col-sm-4">
-            <h2 class="h3">Ingredients</h2>
+         <div class="col-sm-4" id="ingredients">
+            <h2 class="h3">Ingredients
+               {% if scale != "1" %}<small class="text-muted scale-label">({{ scale_factors[scale][1] }}{% if scale_mode == "smart" %}, smart{% endif %})</small>{% endif %}
+            </h2>
+
+            <!-- Scale buttons: links, so they work without scripts and the
+                 printout shows the scaled amounts. Only what's shown changes. -->
+            {% if can_scale %}
+            <div class="hidden-print scale-controls mb-2">
+               <div class="btn-group btn-group-sm" role="group" aria-label="Scale the recipe">
+                  {% for key, (multiplier, label) in scale_factors.items() %}
+                  <a href="{{ url_for('view', recipe_id=data.uuid, scale=key, mode=scale_mode, _anchor='ingredients') }}"
+                     class="btn {% if key == scale %}btn-secondary active{% else %}btn-outline-secondary{% endif %}"
+                     {% if key == scale %}aria-current="true"{% endif %}
+                     title="{% if key == '1' %}As written{% else %}Make {{ label }} the recipe{% endif %}">{{ label }}</a>
+                  {% endfor %}
+               </div>
+               {% if scale != "1" %}
+               <div class="btn-group btn-group-sm ml-1" role="group" aria-label="How to scale">
+                  <a href="{{ url_for('view', recipe_id=data.uuid, scale=scale, mode='exact', _anchor='ingredients') }}"
+                     class="btn {% if scale_mode == 'exact' %}btn-secondary active{% else %}btn-outline-secondary{% endif %}"
+                     title="Every amount times the same number">Exact</a>
+                  <a href="{{ url_for('view', recipe_id=data.uuid, scale=scale, mode='smart', _anchor='ingredients') }}"
+                     class="btn {% if scale_mode == 'smart' %}btn-secondary active{% else %}btn-outline-secondary{% endif %}"
+                     title="Salt, spices and chili scaled a little less, to taste">Smart</a>
+               </div>
+               {% endif %}
+            </div>
+            {% endif %}
 
             <table style="width:97%;" class="table table-sm table-striped ingredients-table">
                {% for item in ingredients %}
@@ -46,12 +73,27 @@
                         <b class="section-heading">{{ item.text }}</b>
                      {% else %}
                         <label class="ingredient"><input type="checkbox"> <span>{{ item.text }}</span></label>
+                        {# A scaling note: just its icon here (tap or point at it for the words);
+                           the words are written once in the notes box below #}
+                        {% for note in item.notes %}
+                        <button type="button" class="note-icon text-{{ note.color }}" data-toggle="tooltip"
+                                title="{{ note.text }}" aria-label="{{ note.text }}"><i class="{{ note.icon }}"></i></button>
+                        {% endfor %}
                      {%endif %}
 
                      </td>
                   </tr>
                {% endfor %}
             </table>
+
+            <!-- Scaling notes: each one once, with its icon as the key -->
+            {% if scale_notes %}
+            <ul class="scale-notes small">
+               {% for note in scale_notes %}
+               <li><i class="{{ note.icon }} fa-fw text-{{ note.color }}" aria-hidden="true"></i> {{ note.text }}</li>
+               {% endfor %}
+            </ul>
+            {% endif %}
          </div>
 
          <div class='col-sm-8'>
@@ -246,6 +288,12 @@
                send();
             }
          })();
+
+         // Scaling note icons show their words when tapped or pointed at
+         // (Bootstrap's scripts load deferred, so wait for them)
+         document.addEventListener("DOMContentLoaded", function () {
+            if (window.jQuery && jQuery.fn.tooltip) jQuery(".note-icon").tooltip();
+         });
 
          // Tap a step to gray it out, so you don't lose your place while cooking
          document.querySelectorAll("ol.steps li:not(.heading)").forEach(function (step) {

@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from flask import Flask, flash, g, render_template, url_for, request, redirect, session, send_file, send_from_directory
 
 from helpers import (categories, cookbook, db_setup, export, recipe_history, recipe_images, recipe_lines,
-                     request_db, site_settings, tags)
+                     request_db, scaling, site_settings, tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
 from helpers.jinja_functions import get_user_name
 from helpers.recipe_db import RecipeDB
@@ -794,13 +794,31 @@ def view():
     author = recipe_json.get('author') or ''
     kitchen = name_to_show(author, get_user_name(author))
 
+    ingredients = recipe_lines.items(recipe_json.get('recipeIngredient'))
+    directions = recipe_lines.items(recipe_json.get('recipeInstruction'))
+
+    # Scale buttons (only if recipe-scaler is installed). Exact or Smart is
+    # remembered for the next recipe; the scale itself is not.
+    can_scale = scaling.available()
+    scale = "1"
+    if can_scale:
+        scale = scaling.factor_from(request.args.get('scale'))
+    scale_mode = scaling.mode_from(request.args.get('mode'), session.get('scale_mode'))
+    scale_notes = []
+    if request.args.get('mode') in scaling.MODES:
+        session['scale_mode'] = scale_mode
+    if scale != "1":
+        ingredients = scaling.scale_items(ingredients, scale, scale_mode)
+        scale_notes = scaling.notes_box(ingredients, scaling.recipe_notes(scale, scaling.is_baked(directions)))
+
     # Show the recipe
     return render_template('view_recipe.html', page_title=recipe_json.get('name'), data=recipe_json,
                            recipe_id=recipe_id, kitchen=kitchen,
                            schema=recipe_schema(recipe_json, url_for('view', recipe_id=recipe_id, _external=True),
                                                 kitchen),
-                           ingredients=recipe_lines.items(recipe_json.get('recipeIngredient')),
-                           directions=recipe_lines.items(recipe_json.get('recipeInstruction')),
+                           ingredients=ingredients, directions=directions,
+                           can_scale=can_scale, scale=scale, scale_mode=scale_mode, scale_notes=scale_notes,
+                           scale_factors=scaling.FACTORS,
                            used_tags=used_tags, aval_tags=aval_tags, has_history=has_history,
                            comments=comments,
                            images=recipe_images.for_recipe(request_db.connection(), recipe_id))

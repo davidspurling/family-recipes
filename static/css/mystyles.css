@@ -219,6 +219,17 @@ ol.steps li.heading:first-child { margin-top: 0; }
 /* Ingredient checkboxes: the whole line is the label, so it's easy to tap */
 label.ingredient { display: inline; margin: 0; font-weight: normal; cursor: pointer; }
 label.ingredient input { margin-right: 8px; }
+/* Scaling notes (helpers/scaling.py): an icon on the ingredient line, the
+   words once in a list under the ingredients */
+.note-icon { border: 0; background: none; padding: 0 0 0 .3em; text-indent: 0; line-height: 1; cursor: help; }
+.scale-notes { list-style: none; padding-left: 0; color: var(--gray-text); }
+.scale-notes li { margin-bottom: .25rem; padding-left: 1.6em; text-indent: -1.6em; }
+.text-teal { color: var(--teal); }
+.text-terracotta { color: var(--terracotta); }
+.text-sage { color: var(--sage); }
+.text-light-brown { color: var(--light-brown); }
+.text-gray-text { color: var(--gray-text); }
+.text-brick { color: var(--brick); }
 
 /* Tag badges (config.TAG_COLOR_CHOICES) and other labels, all with enough
    contrast for their small text (WCAG AA, 4.5:1) */
