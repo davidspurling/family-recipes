@@ -54,6 +54,12 @@ def test_from_form_leaves_out_blank_lines():
     assert recipe_lines.from_form(["", " "], ["0", "0"]) == []
 
 
+def test_from_form_trims_spaces():
+    lines = ["  2  cups   flour ", "Bake\tat 350.", "  Frosting  "]
+    assert recipe_lines.from_form(lines, ["0", "0", "1"]) == [
+        "2 cups flour", "Bake at 350.", "***Frosting***"]
+
+
 # ------------------------------------------------------------ the editor
 def save(client, ingredients, ingredient_flags, directions, direction_flags):
     return client.post("/save_recipe", data={

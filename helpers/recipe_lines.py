@@ -48,12 +48,14 @@ def items(lines):
 def from_form(lines, heading_flags):
     """The lines as saved from the editor. heading_flags runs alongside lines
     ("1" = the heading button is on). Headings are written the one standard
-    way; lines that were typed with stars stay headings. Blank lines (an
-    added line left empty) are left out."""
+    way; lines that were typed with stars stay headings. Spaces are trimmed
+    from the ends and runs of spaces become one. Blank lines (an added line
+    left empty) are left out."""
     flags = list(heading_flags or [])
     saved = []
     for i, line in enumerate(lines or []):
-        if not str(line or "").strip():
+        line = re.sub(r"\s+", " ", str(line or "")).strip()
+        if not line:
             continue
         flagged = i < len(flags) and flags[i] == "1"
         if (flagged or is_heading(line)) and heading_text(line):
