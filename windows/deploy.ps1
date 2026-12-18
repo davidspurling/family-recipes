@@ -48,7 +48,7 @@ $WinScp    = if ($config.WinScp) { $config.WinScp } else { "C:\Program Files (x8
 # the old one).
 # windows/ is these PC scripts; make_cookbook.py builds the cookbook on a PC
 # and get_live_db.py copies the live database to the PC.
-$Exclude = "| .git/; .claude/; .vscode/; __pycache__/; *.pyc; my_env/; .venv/; local_data/; logs/; *.backup; .gitignore; .gitattributes; CLAUDE.md; BACKLOG.md; windows/; tests/; .pytest_cache/; .ruff_cache/; .github/; pytest.ini; ruff.toml; requirements-dev.txt; tools/; make_cookbook.py; get_live_db.py; data/; demo_data/; docs/"
+$Exclude = "| .git/; .claude/; .vscode/; __pycache__/; *.pyc; my_env/; .venv/; local_data/; logs/; *.backup; .gitignore; .gitattributes; CLAUDE.md; BACKLOG.md; HANDOFF.md; windows/; tests/; .pytest_cache/; .ruff_cache/; .github/; pytest.ini; ruff.toml; requirements-dev.txt; tools/; make_cookbook.py; get_live_db.py; data/; demo_data/; docs/"
 # ------------------
 
 if (-not (Test-Path $WinScp)) {

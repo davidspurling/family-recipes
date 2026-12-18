@@ -1,25 +1,22 @@
-# Deploy settings with account details (template: windows/deploy.config.example.psd1)
-deploy.config.psd1
-
-# Local copy of the live database (personal data - recipes and user logins)
-local_data/
-
-# SSH keys, in case one is ever copied into the project
+# Secrets and local environment
+.env
+.env.*
 *.ppk
 *.pem
 id_*
 
-# Secrets and local environment
-.env
-.env.*
+# Real personal data: never commit (local_data/ holds a copy of the live
+# database - recipes and user logins)
+local_data/
 
 # Python
 __pycache__/
 *.pyc
+*.egg-info/
 .venv/
 venv/
 .pytest_cache/
-my_env/
+.ruff_cache/
 
 # Logs
 logs/
@@ -35,6 +32,18 @@ Thumbs.db
 .claude/
 CLAUDE.md
 BACKLOG.md
+HANDOFF.md
+
+# ---- This project ----
+
+# Deploy settings with account details (template: windows/deploy.config.example.psd1)
+deploy.config.psd1
+
+# This server's settings (paths on the host) - copy server.env.example
+server.env
+
+# The server's old Python environment name
+my_env/
 
 # Local build tool (WeasyPrint for the cookbook PDF) and the PC-built cookbook
 tools/
@@ -45,6 +54,3 @@ data/
 
 # Demo site with made-up recipes (scripts/make_demo_site.py makes it)
 demo_data/
-
-# This server's settings (paths on the host) - copy server.env.example
-server.env
