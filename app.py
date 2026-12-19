@@ -1085,11 +1085,16 @@ def nutrition_page():
         return redirect(url_for('view', recipe_id=recipe_id))
 
     result = nutrition.estimate(recipe_json, request_db.connection())
+    can_fix = bool(session.get('user_email'))
+    labels = {}
+    if can_fix:
+        labels = nutrition.labels(request_db.connection())
     return render_template('nutrition.html', page_title=f"Nutrition: {recipe_json.get('name')}",
                            recipe=recipe_json, result=result, shown=nutrition.SHOWN, sub_keys=nutrition.SUB_KEYS,
+                           label_fields=nutrition.LABEL_FIELDS, labels=labels,
                            stored_servings=servings.number(recipe_json.get('recipeYield')),
                            servings_as_text=servings.as_text,
-                           can_fix=bool(session.get('user_email')))
+                           can_fix=can_fix)
 
 
 # The Change box's food search (JSON for the page's script)
@@ -1137,6 +1142,23 @@ def nutrition_fix_size():
     activity_log.info(f'{"NUTRITION":<8} by {session.get("user_email")} - 1 {unit} of {description} ({fdc_id}) '
                       f'= {grams} g')
     flash(f"Saved: 1 {unit} of {description} = {grams} g, for every recipe", "success")
+    return nutrition_fixed(recipe_id, None)
+
+
+# A fix for every recipe: a food typed in from its nutrition label
+@app.route("/nutrition/fix_label", methods=['POST'])
+@login_required
+def nutrition_fix_label():
+    recipe_id = request.form.get('recipe_id', '')
+    name = (request.form.get('name') or '').strip(" .").lower()
+    try:
+        row = nutrition.save_label(request_db.connection(), name, request.form, session.get('user_email'))
+    except nutrition.FixError as e:
+        return nutrition_fixed(recipe_id, str(e))
+    serving = f"{row['serving']} = " if row['serving'] else ""
+    activity_log.info(f'{"NUTRITION":<8} by {session.get("user_email")} - "{name}" -> label "{row["food_name"]}" '
+                      f'({serving}{row["serving_grams"]:g} g, {row["calories"]:g} cal)')
+    flash(f'Every recipe now counts "{name}" as {row["food_name"]}, from its label', "success")
     return nutrition_fixed(recipe_id, None)
 
 

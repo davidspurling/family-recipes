@@ -146,3 +146,23 @@ CREATE TABLE IF NOT EXISTS nutrition_size_tbl(
    changed_at TEXT,
    PRIMARY KEY (fdc_id, unit)
 );
+-- ...and a food typed in from its nutrition label, for an ingredient name
+-- USDA has no good match for. Values are the label's, per serving; blank
+-- ones are NULL ("not on the label"):
+CREATE TABLE IF NOT EXISTS nutrition_label_tbl(
+   name TEXT NOT NULL PRIMARY KEY,
+   food_name TEXT NOT NULL,
+   serving_grams REAL NOT NULL,
+   serving TEXT,
+   calories REAL NOT NULL,
+   fat_g REAL,
+   saturated_fat_g REAL,
+   carbs_g REAL,
+   fiber_g REAL,
+   sugars_g REAL,
+   protein_g REAL,
+   sodium_mg REAL,
+   cholesterol_mg REAL,
+   changed_by TEXT,
+   changed_at TEXT
+);

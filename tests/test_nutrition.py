@@ -263,3 +263,103 @@ def test_search_tries_fewer_words(usda_file):
     assert [food["fdc_id"] for food in nutrition.search("whole carrots")["foods"]] == [CARROTS, CHICKEN]
     assert nutrition.search("caviar") == {"all_words": True, "foods": []}
     assert nutrition.search("") == {"all_words": True, "foods": []}
+
+
+# ---------------------------------------------------------------- Add from label
+# A made-up label: 1 tbsp (5 g) of a cocoa mix
+LABEL = {"food_name": "Test Cocoa Mix", "serving": "1 tbsp", "serving_grams": "5", "calories": "20",
+         "fat_g": "0.5", "saturated_fat_g": "0", "cholesterol_mg": "", "sodium_mg": "10mg", "carbs_g": "3",
+         "fiber_g": "1", "sugars_g": "2", "protein_g": "1"}
+
+
+def save_label(client, name="cocoa powder", recipe_id=CAKE, **changes):
+    return client.post("/nutrition/fix_label", data=dict(LABEL, recipe_id=recipe_id, name=name, **changes))
+
+
+def label_count(db):
+    return db.execute("SELECT COUNT(*) FROM nutrition_label_tbl").fetchone()[0]
+
+
+@pytest.fixture
+def activity(caplog):
+    caplog.set_level("INFO", logger="recipe_activity")
+    return lambda: [r.getMessage() for r in caplog.records if r.name == "recipe_activity"]
+
+
+@needs_nutrition
+def test_add_from_label_counts_the_line(client, db, usda_file, activity):
+    login_as(client, ALICE)
+    assert "Add from label" in page(client)
+    response = save_label(client, name="Cocoa Powder")
+    assert response.status_code == 302 and "#lines" in response.location
+    assert 'Every recipe now counts "cocoa powder" as Test Cocoa Mix, from its label' in flashes(client)
+    row = db.execute("SELECT food_name, serving, serving_grams, calories, sodium_mg, cholesterol_mg, changed_by "
+                     "FROM nutrition_label_tbl WHERE name = 'cocoa powder'").fetchone()
+    assert row == ("Test Cocoa Mix", "1 tbsp", 5, 20, 10, None, ALICE)
+    assert activity() == [f'NUTRITION by {ALICE} - "cocoa powder" -> label "Test Cocoa Mix" (1 tbsp = 5 g, 20 cal)']
+
+    con = sqlite3.connect(config.DB_PATH)
+    result = nutrition.estimate(get_recipe(db, CAKE), con)
+    con.close()
+    cocoa = {line["text"]: line for line in result["lines"]}["1 cup cocoa powder"]
+    # 1 cup = 16 tbsp of 5 g, at 20 cal a tbsp
+    assert cocoa["counted"] and cocoa["label"] and cocoa["food"] == "Test Cocoa Mix"
+    assert cocoa["grams"] == pytest.approx(80)
+    assert cocoa["kcal"] == pytest.approx(320)
+    text = page(client)
+    assert "Edit label" in text and "(from its" in text
+    assert '"food_name": "Test Cocoa Mix"' in text        # the dialog is filled in from the saved label
+
+
+@needs_nutrition
+def test_label_and_usda_food_replace_each_other(client, db, usda_file):
+    login_as(client, ALICE)
+    client.post("/nutrition/fix_food", data={"recipe_id": CAKE, "name": "cocoa powder", "fdc_id": str(COCOA)})
+    save_label(client)
+    assert db.execute("SELECT COUNT(*) FROM nutrition_food_tbl").fetchone()[0] == 0
+    assert label_count(db) == 1
+    client.post("/nutrition/fix_food", data={"recipe_id": CAKE, "name": "cocoa powder", "fdc_id": str(COCOA)})
+    assert label_count(db) == 0
+
+
+@needs_nutrition
+def test_names_sharing_a_label_food_get_the_new_numbers(client, db, usda_file):
+    login_as(client, ALICE)
+    save_label(client, name="cocoa powder")
+    save_label(client, name="cocoa mix", food_name="test cocoa mix", calories="25")
+    calories = db.execute("SELECT name, calories FROM nutrition_label_tbl ORDER BY name").fetchall()
+    assert calories == [("cocoa mix", 25), ("cocoa powder", 25)]
+
+
+@needs_nutrition
+@pytest.mark.parametrize("changes, message", [
+    ({"name": ""}, "The name is missing"),
+    ({"food_name": "  "}, "Give the food a name"),
+    ({"serving_grams": ""}, "Serving size in grams is missing"),
+    ({"serving_grams": "0"}, "Serving size must be more than 0"),
+    ({"calories": ""}, "Calories are missing"),
+    ({"fat_g": "lots"}, "Total fat must be a number"),
+    ({"protein_g": "-1"}, "Protein must be 0 or more"),
+    ({"carbs_g": "nan"}, "Total carbohydrate must be 0 or more"),
+    ({"carbs_g": "30"}, "add up to 31.5 g, more than the 5 g serving"),
+    ({"calories": "200"}, "200 calories is too many for 5 g"),
+    ({"saturated_fat_g": "2"}, "Saturated fat can't be more than total fat"),
+    ({"sugars_g": "5"}, "Sugars can't be more than total carbohydrate"),
+    ({"sodium_mg": "9000"}, "Sodium is in milligrams"),
+    ({"serving": "2"}, "The serving '2' needs a unit"),
+])
+def test_bad_labels_are_refused(client, db, usda_file, changes, message):
+    login_as(client, ALICE)
+    name = changes.pop("name", "cocoa powder")
+    save_label(client, name=name, **changes)
+    assert message in " ".join(flashes(client))
+    assert label_count(db) == 0
+
+
+@needs_nutrition
+def test_label_fix_needs_login_and_csrf(client, db, usda_file):
+    save_label(client)
+    login_as(client, ALICE)
+    save_label(client, csrf_token="wrong")
+    assert label_count(db) == 0
+    assert "Add from label" not in page(client.application.test_client())      # visitors can't fix

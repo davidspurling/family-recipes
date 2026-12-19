@@ -62,7 +62,7 @@ def fixes_connection(con):
     """A connection with the nutrition fix tables: the database's own, or an
     empty set when its copy is older than those tables."""
     tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if "nutrition_food_tbl" in tables and "nutrition_size_tbl" in tables:
+    if {"nutrition_food_tbl", "nutrition_size_tbl", "nutrition_label_tbl"} <= tables:
         return con
     empty = sqlite3.connect(":memory:")
     with open(db_setup.SCHEMA_FILE, encoding="utf-8") as f:

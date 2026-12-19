@@ -9,13 +9,15 @@ nutrition button.
 The estimate is worked out each time the page opens, from the recipe's
 ingredient lines as written. Logged-in people can fix it for every recipe:
 the food for an ingredient name ("flour" -> all-purpose flour), or the
-grams in one unit of a food ("1 can" of cherry pie filling = 595 g). Those
-fixes live in this site's database (nutrition_food_tbl, nutrition_size_tbl)
-on top of the package's own table.
+grams in one unit of a food ("1 can" of cherry pie filling = 595 g), or a
+food typed in from its nutrition label when USDA has no good match. Those
+fixes live in this site's database (nutrition_food_tbl, nutrition_size_tbl,
+nutrition_label_tbl) on top of the package's own table.
 """
 import copy
 import importlib.util
 import itertools
+import math
 import os
 from datetime import datetime
 
@@ -38,6 +40,24 @@ SHOWN = (
 )
 # Shown indented under the line before them
 SUB_KEYS = ("saturated_fat_g", "fiber_g", "sugars_g")
+
+# The "Add from label" form's numbers, per serving, in the package's names:
+# (form field and column, label, unit)
+LABEL_FIELDS = (
+    ("calories", "Calories", ""),
+    ("fat_g", "Total fat", "g"),
+    ("saturated_fat_g", "Saturated fat", "g"),
+    ("cholesterol_mg", "Cholesterol", "mg"),
+    ("sodium_mg", "Sodium", "mg"),
+    ("carbs_g", "Total carbohydrate", "g"),
+    ("fiber_g", "Dietary fiber", "g"),
+    ("sugars_g", "Total sugars", "g"),
+    ("protein_g", "Protein", "g"),
+)
+LABEL_COLUMNS = ("name", "food_name", "serving_grams", "serving") + tuple(f[0] for f in LABEL_FIELDS)
+MAX_NAME = 100
+# Calories in a gram of pure fat; nothing has more
+MAX_KCAL_PER_GRAM = 9
 
 NO_NAME = "no ingredient name"
 # Words of a search used (more would make the fewer-words retry slow)
@@ -82,7 +102,29 @@ def overrides_with_fixes(con):
         overrides.set_food(name, fdc_id)
     for fdc_id, unit, grams in con.execute("SELECT fdc_id, unit, grams FROM nutrition_size_tbl"):
         overrides.set_size(fdc_id, unit, grams)
+    for row in labels(con).values():
+        overrides.set_custom_food(row["name"], label_food(row))
     return overrides
+
+
+def labels(con):
+    """{ingredient name: its label row as a dict} for the label fixes."""
+    columns = ", ".join(LABEL_COLUMNS)
+    result = {}
+    for values in con.execute(f"SELECT {columns} FROM nutrition_label_tbl ORDER BY name"):
+        row = dict(zip(LABEL_COLUMNS, values))
+        result[row["name"]] = row
+    return result
+
+
+def label_food(row):
+    """The package's custom food for one label row."""
+    from recipe_nutrition.custom import from_label
+
+    values = {}
+    for key, label, unit in LABEL_FIELDS:
+        values[key] = row[key]
+    return from_label(row["food_name"], row["serving_grams"], row["serving"], **values)
 
 
 def estimate(recipe, con):
@@ -91,8 +133,9 @@ def estimate(recipe, con):
     Returns {"totals": {key: whole-recipe amount}, "lines": [...],
     "not_counted": [line, ...]}. Each line is a dict: text, counted,
     reason, food (USDA description), grams, kcal, name (the ingredient
-    name fixes are saved under), fdc_id, and weight_unit (the unit a
-    "Set weight" fix would give grams for, or None).
+    name fixes are saved under), fdc_id, label (True when the food was
+    typed in from its label), and weight_unit (the unit a "Set weight" fix
+    would give grams for, or None).
     """
     from recipe_nutrition.adapters.ingredient_parser_nlp import parse_line
     from recipe_nutrition.calculate import ENERGY_KEY, analyze_line
@@ -122,6 +165,7 @@ def estimate(recipe, con):
                 continue
             line = line_dict(entry["text"], reason=result.reason, name=item.name.strip(" .").lower(),
                              fdc_id=result.fdc_id, food=result.description)
+            line["label"] = result.custom is not None
             if result.counted:
                 line["counted"] = True
                 line["grams"] = result.grams
@@ -140,7 +184,7 @@ def estimate(recipe, con):
 
 def line_dict(text, reason=None, name=None, fdc_id=None, food=None):
     return {"text": text, "counted": False, "reason": reason, "name": name, "fdc_id": fdc_id,
-            "food": food, "grams": None, "kcal": None, "weight_unit": None}
+            "food": food, "grams": None, "kcal": None, "weight_unit": None, "label": False}
 
 
 # ---------------------------------------------------------------- finding foods
@@ -221,6 +265,8 @@ def save_food(con, name, fdc_id, by):
     with con:
         con.execute("INSERT OR REPLACE INTO nutrition_food_tbl (name, fdc_id, changed_by, changed_at) "
                     "VALUES (?, ?, ?, ?)", (name, fdc_id, by, now()))
+        # The newest fix for a name wins: a USDA food replaces a label
+        con.execute("DELETE FROM nutrition_label_tbl WHERE name = ?", (name,))
     return description
 
 
@@ -248,6 +294,98 @@ def save_size(con, fdc_id, unit, grams, by):
         con.execute("INSERT OR REPLACE INTO nutrition_size_tbl (fdc_id, unit, grams, changed_by, changed_at) "
                     "VALUES (?, ?, ?, ?, ?)", (fdc_id, unit, grams, by, now()))
     return description
+
+
+def save_label(con, name, form, by):
+    """A food typed in from its nutrition label, for every line naming the
+    ingredient. form: the "Add from label" fields (food_name,
+    serving_grams, serving and LABEL_FIELDS), as text. Returns the saved
+    row; FixError if it can't be saved.
+    """
+    from recipe_nutrition.custom import CustomFoodError
+
+    name = str(name or "").strip(" .").lower()
+    if not name:
+        raise FixError("Which ingredient? The name is missing.")
+    row = {"name": name}
+    row["food_name"] = " ".join(str(form.get("food_name") or "").split())
+    if not row["food_name"]:
+        raise FixError("Give the food a name, like the one on its package.")
+    if len(row["food_name"]) > MAX_NAME:
+        raise FixError(f"The food's name can be at most {MAX_NAME} characters.")
+    row["serving_grams"] = label_number(form.get("serving_grams"), "Serving size")
+    if row["serving_grams"] is None:
+        raise FixError("Serving size in grams is missing: it's on the label, like \"(30g)\".")
+    if not 0 < row["serving_grams"] <= MAX_GRAMS:
+        raise FixError("Serving size must be more than 0 grams.")
+    row["serving"] = " ".join(str(form.get("serving") or "").split()) or None
+    if row["serving"] is not None and len(row["serving"]) > MAX_NAME:
+        raise FixError(f"The serving can be at most {MAX_NAME} characters.")
+    for key, label, unit in LABEL_FIELDS:
+        row[key] = label_number(form.get(key), label)
+    if row["calories"] is None:
+        raise FixError("Calories are missing.")
+    check_label(row)
+    try:
+        label_food(row)
+    except CustomFoodError as e:
+        # The package's own checks (e.g. a serving with no unit), without its "name: " start
+        message = str(e).removeprefix(f"{row['food_name']}: ")
+        raise FixError(f"{message[0].upper()}{message[1:]}.") from None
+
+    columns = LABEL_COLUMNS + ("changed_by", "changed_at")
+    values = [row[column] for column in LABEL_COLUMNS] + [by, now()]
+    with con:
+        con.execute(f"INSERT OR REPLACE INTO nutrition_label_tbl ({', '.join(columns)}) "
+                    f"VALUES ({', '.join('?' for _ in columns)})", values)
+        con.execute("DELETE FROM nutrition_food_tbl WHERE name = ?", (name,))
+        # Other names that use the same food get these numbers too
+        updates = ", ".join(f"{column} = ?" for column in LABEL_COLUMNS[2:])
+        con.execute(f"UPDATE nutrition_label_tbl SET {updates} WHERE lower(food_name) = lower(?) AND name != ?",
+                    [row[column] for column in LABEL_COLUMNS[2:]] + [row["food_name"], name])
+    return row
+
+
+def label_number(value, label):
+    """A label value as a number, None when blank; FixError if it isn't one."""
+    text = ""
+    if value is not None:
+        text = str(value).strip().lower()
+    for unit in ("mg", "g"):
+        if text.endswith(unit):
+            text = text[:-len(unit)].strip()
+    if not text:
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        raise FixError(f"{label} must be a number, like 12 or 0.5.") from None
+    if not math.isfinite(number) or number < 0:
+        raise FixError(f"{label} must be 0 or more.")
+    return number
+
+
+def check_label(row):
+    """Numbers that can't all be right on one label: FixError with why.
+    Labels round, so the checks leave a little room."""
+    grams = row["serving_grams"]
+    weighed = 0.0
+    for key in ("fat_g", "carbs_g", "protein_g"):
+        if row[key] is not None:
+            weighed += row[key]
+    if weighed > grams + 2:
+        raise FixError(f"Fat, carbohydrate and protein add up to {weighed:g} g, more than the "
+                       f"{grams:g} g serving. Check the serving size.")
+    if row["calories"] > MAX_KCAL_PER_GRAM * grams + 5:
+        raise FixError(f"{row['calories']:g} calories is too many for {grams:g} g. Check the serving size.")
+    if row["saturated_fat_g"] is not None and row["saturated_fat_g"] > (row["fat_g"] or 0) + 0.5:
+        raise FixError("Saturated fat can't be more than total fat.")
+    for key, label in (("fiber_g", "Fiber"), ("sugars_g", "Sugars")):
+        if row[key] is not None and row[key] > (row["carbs_g"] or 0) + 1:
+            raise FixError(f"{label} can't be more than total carbohydrate.")
+    for key, label in (("sodium_mg", "Sodium"), ("cholesterol_mg", "Cholesterol")):
+        if row[key] is not None and row[key] > grams * 1000:
+            raise FixError(f"{label} is in milligrams: {row[key]:g} mg is more than the serving weighs.")
 
 
 def whole_number(value, problem):
