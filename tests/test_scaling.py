@@ -1,4 +1,7 @@
 """Scale buttons on the recipe page (helpers/scaling.py)."""
+import threading
+import time
+
 import pytest
 
 from conftest import CAKE
@@ -61,6 +64,36 @@ def test_a_line_that_breaks_the_parser_is_shown_as_written(monkeypatch):
     assert scaled[0]["text"] == "2 cups flour"
     assert [note["text"] for note in scaled[0]["notes"]] == [scaling.NOT_SCALED_NOTE]
     assert scaled[0]["notes"][0]["icon"] == "fa-solid fa-circle-question"
+
+
+@needs_scaler
+def test_threads_parse_one_line_at_a_time(monkeypatch):
+    # The live site runs several threads; the parser can't take two lines at once
+    import recipe_scaler.adapters.ingredient_parser_nlp as adapter
+    real_parse = adapter.parse
+    busy = []
+    most_at_once = []
+
+    def slow_parse(text):
+        busy.append(text)
+        most_at_once.append(len(busy))
+        time.sleep(0.02)
+        busy.remove(text)
+        return real_parse(text)
+    monkeypatch.setattr(adapter, "parse", slow_parse)
+
+    results = {}
+
+    def scale(n):
+        results[n] = scaling.scale_items([line(f"{n} cups flour")], "2", "exact")[0]["text"]
+    threads = [threading.Thread(target=scale, args=(n,)) for n in range(1, 6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert max(most_at_once) == 1
+    assert results == {n: f"{2 * n} cups flour" for n in range(1, 6)}
 
 
 def test_notes_box_lists_each_note_once():

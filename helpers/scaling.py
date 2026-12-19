@@ -11,6 +11,7 @@ Only what's shown changes; the saved recipe never does.
 """
 import importlib.util
 import logging
+import threading
 from fractions import Fraction
 
 # The choices on the page: URL value -> (multiplier, button label)
@@ -28,6 +29,11 @@ MODES = (EXACT, SMART)
 DEFAULT_MODE = EXACT
 
 NOT_SCALED_NOTE = "Couldn't read this amount: not scaled."
+
+# The parser keeps one model per process and writes each line's working
+# results onto it, so two threads parsing at once could mix up their lines.
+# One line at a time, then (a recipe takes about 0.01 s).
+_parse_lock = threading.Lock()
 DIRECTIONS_NOTE = "Amounts in the directions aren't changed."
 
 # Icon for a note we have no icon for (e.g. one added to recipe-scaler later)
@@ -120,7 +126,6 @@ def scale_items(items, factor_key, mode):
     """
     # Imported here so pages that don't scale never load the parser's model
     from recipe_scaler import SUGGESTED, format_ingredient, scale_ingredient
-    from recipe_scaler.adapters.ingredient_parser_nlp import parse
 
     multiplier = FACTORS[factor_key][0]
     exponents = None
@@ -134,7 +139,7 @@ def scale_items(items, factor_key, mode):
             result.append({"heading": True, "text": item["text"], "notes": []})
             continue
         try:
-            scaled = scale_ingredient(parse(item["text"]), multiplier, exponents=exponents)
+            scaled = scale_ingredient(parse_line(item["text"]), multiplier, exponents=exponents)
             text = format_ingredient(scaled)
             notes = list(scaled.notes)
         except Exception:
@@ -144,6 +149,13 @@ def scale_items(items, factor_key, mode):
             notes = [NOT_SCALED_NOTE]
         result.append({"heading": False, "text": text, "notes": with_icons(notes, icons)})
     return result
+
+
+def parse_line(text):
+    """The parser's reading of one ingredient line (one thread at a time)."""
+    from recipe_scaler.adapters.ingredient_parser_nlp import parse
+    with _parse_lock:
+        return parse(text)
 
 
 def recipe_notes(factor_key, baked):
