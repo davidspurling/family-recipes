@@ -198,7 +198,8 @@ ol.steps li.heading:first-child { margin-top: 0; }
 /* Edit page: smaller, so the pictures don't push the ingredients far down */
 .original-pictures .original-picture img { max-height: 9rem; }
 
-/* Recipe page: the small action icons next to the title (edit, history, print, card) */
+/* Recipe page: the small action icons next to the title (edit, history, and
+   the print menu: full page or recipe card) */
 .title-actions {
   font-size: 0.55em;
   vertical-align: middle;
@@ -208,6 +209,7 @@ ol.steps li.heading:first-child { margin-top: 0; }
 .title-actions a { margin-left: 0.5em; }
 .title-actions a:first-child { margin-left: 0; }
 .title-actions .ml-2 { margin-left: 0.5em !important; }
+.title-actions .dropdown-item { margin-left: 0; }
 
 /* Recipe title: a real <h1>, sized like the old one */
 .recipe-title { margin-bottom: 1.25rem; }
