@@ -6,7 +6,7 @@ A small, private-feeling website for one family's recipes: everyone can find
 them, add their own, leave notes, and print them - from any phone or computer.
 
 **Built with:** Python 3.12, Flask, SQLite, Jinja templates, Bootstrap 4,
-jQuery, WeasyPrint (PDF cookbook), Pillow (pictures), Gunicorn, and pytest (703 tests).
+jQuery, WeasyPrint (PDF cookbook), Pillow (pictures), Gunicorn, and pytest (704 tests).
 
 **In use:** it has run our family's real recipe collection since 2015 -
 about 400 recipes shared across several households.

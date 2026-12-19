@@ -68,6 +68,15 @@ def test_recipe_page_has_cooking_helpers(client):
     assert page.index('class="hidden-print"') < page.index("fa-tags")
 
 
+def test_one_print_button_with_a_menu(client):
+    page = client.get(f"/view_recipe?recipe_id={CAKE}").data.decode()
+    actions = page.split('class="hidden-print hidden-xs title-actions"')[1].split("</h1>")[0]
+    assert actions.count("fa-print") == 1                     # one printer icon...
+    assert 'data-toggle="dropdown"' in actions                 # ...that opens a menu
+    assert "Full page</a>" in actions and "window.print()" in actions
+    assert "Recipe card</a>" in actions and f"/recipe_card?recipe_id={CAKE}" in actions
+
+
 def test_print_styles_hide_site_chrome(client):
     css = client.get("/static/css/mystyles.css").data.decode()
     assert "@media print" in css and "nav.navbar" in css and ".hidden-print" in css
