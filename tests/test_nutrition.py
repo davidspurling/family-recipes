@@ -166,6 +166,7 @@ def test_page_for_visitors(client, usda_file):
     assert "2 cups flour" in text
     assert "Set weight" not in text and "data-change" not in text       # visitors can't fix
     assert "logged in can fix" in text
+    assert "How to fix a line" not in text
 
 
 @needs_nutrition
@@ -183,7 +184,11 @@ def test_page_uses_stored_servings(client, db, usda_file):
 def test_logged_in_can_search_and_change_a_food(client, db, usda_file):
     assert client.get("/nutrition/search?q=flour").status_code == 302      # login needed
     login_as(client, ALICE)
-    assert "data-change" in page(client)
+    text = page(client)
+    assert "data-change" in text
+    assert "How to fix a line" in text
+    assert f"/edit_recipe?recipe_id={CAKE}" in text          # Alice wrote the cake
+    assert f"/edit_recipe?recipe_id={SOUP}" not in page(client, SOUP)    # Bob's soup: no edit link for her
     found = client.get("/nutrition/search?q=Cocoa+powder").get_json()
     assert found == {"all_words": True,
                      "foods": [{"fdc_id": COCOA, "description": "Cocoa, dry powder, unsweetened", "kcal": 228}]}
