@@ -96,3 +96,15 @@ def test_saving_a_recipe_standardizes_ingredients_only(client, db):
     saved = get_recipe(db, CAKE)
     assert saved["recipeIngredient"] == ["1 1/2 cups flour", "salt, to taste", "***Topping***"]
     assert saved["recipeInstruction"] == ["Add 2 TBSP butter."]
+
+
+@pytest.mark.parametrize("line, parser_line", [
+    ("1 pkg bacon", "1 package bacon"),
+    ("2 pkgs. crescent rolls", "2 packages crescent rolls"),
+    ("1 (8 oz) Pkg cream cheese", "1 (8 oz) package cream cheese"),
+    ("1 pkg/tray melting chocolate", "1 package/tray melting chocolate"),
+    ("2 cups flour", "2 cups flour"),
+    ("1 cup pkgd coconut", "1 cup pkgd coconut"),        # only the whole word
+])
+def test_for_parser_spells_out_pkg(line, parser_line):
+    assert ingredient_lines.for_parser(line) == parser_line

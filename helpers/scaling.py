@@ -13,7 +13,7 @@ import importlib.util
 import logging
 from fractions import Fraction
 
-from helpers import parser_lock
+from helpers import ingredient_lines, parser_lock
 
 # The choices on the page: URL value -> (multiplier, button label)
 FACTORS = {
@@ -136,7 +136,8 @@ def scale_items(items, factor_key, mode):
             continue
         try:
             scaled = scale_ingredient(parse_line(item["text"]), multiplier, exponents=exponents)
-            text = format_ingredient(scaled)
+            # Back in the site's spelling: "2 pkgs", "2 Tbsp"
+            text = ingredient_lines.standardize(format_ingredient(scaled))
             notes = list(scaled.notes)
         except Exception:
             # One odd line mustn't break the page: show it as written, marked
@@ -152,7 +153,7 @@ def parse_line(text):
     see parser_lock)."""
     from recipe_scaler.adapters.ingredient_parser_nlp import parse
     with parser_lock.LOCK:
-        return parse(text)
+        return parse(ingredient_lines.for_parser(text))
 
 
 def recipe_notes(factor_key, baked):

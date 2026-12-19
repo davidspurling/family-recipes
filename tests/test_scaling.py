@@ -160,3 +160,11 @@ def test_no_buttons_without_the_scaler(client, monkeypatch):
     page = client.get(f"/view_recipe?recipe_id={CAKE}&scale=2").data.decode()
     assert "scale-controls" not in page
     assert "<span>2 cups flour</span>" in page
+
+
+@needs_scaler
+def test_scaled_lines_keep_the_site_spelling():
+    # The parser doesn't know "pkg": it gets "package", and the scaled line comes back as pkgs and Tbsp
+    items = [line("1 (8 oz) pkg cream cheese"), line("1 pkg bacon"), line("1 Tbsp butter")]
+    scaled = [item["text"] for item in scaling.scale_items(items, "2", "exact")]
+    assert scaled == ["2 pkgs (8 oz each) cream cheese", "2 pkgs bacon", "2 Tbsp butter"]

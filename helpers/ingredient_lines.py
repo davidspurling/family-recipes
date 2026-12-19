@@ -9,6 +9,10 @@ Standard spelling for ingredient lines, applied when a recipe is saved.
 
 Only units that follow an amount change, so words like "T-bone" or "C&H"
 are left alone. Headings are not changed.
+
+for_parser() goes the other way for the one house unit the ingredient
+parser doesn't know: it reads "pkg" as part of the food's name, so scaling
+and nutrition hand it "package" instead.
 """
 import re
 
@@ -119,3 +123,13 @@ def more_than_one(amount):
         else:
             total += float(part)
     return total > 1
+
+
+# "pkg" and "pkgs" as whole words, with or without a period
+PKG = re.compile(r"\b(?P<word>pkgs?)\b\.?", re.IGNORECASE)
+
+
+def for_parser(line):
+    """The line as the ingredient parser reads it best: "1 pkg bacon" ->
+    "1 package bacon" (the parser doesn't know "pkg")."""
+    return PKG.sub(lambda match: "packages" if match.group("word").lower() == "pkgs" else "package", line)

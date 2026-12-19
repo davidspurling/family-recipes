@@ -20,7 +20,7 @@ import os
 from datetime import datetime
 
 import config
-from helpers import parser_lock, recipe_lines
+from helpers import ingredient_lines, parser_lock, recipe_lines
 
 # Recipes in these categories aren't food (stain remover, weed killer).
 SKIP_CATEGORIES = ("household stuff",)
@@ -108,7 +108,7 @@ def estimate(recipe, con):
             if entry["heading"]:
                 continue
             with parser_lock.LOCK:
-                item = parse_line(entry["text"])
+                item = parse_line(ingredient_lines.for_parser(entry["text"]))
             if item is None:
                 lines.append(line_dict(entry["text"], reason=NO_NAME))
                 continue
