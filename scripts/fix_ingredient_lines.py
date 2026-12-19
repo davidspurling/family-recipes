@@ -20,7 +20,9 @@ fixes.json is a list of changes, one per line:
 "old" must be in that recipe's ingredients exactly once (spaces between
 words don't matter). The new line is standardized as a save would
 (helpers/ingredient_lines.py). A recipe with any change that doesn't fit is
-left alone, and reported; the others still change.
+left alone, and reported; the others still change. A change whose new line
+is the old one (an entry left as drafted by check_ingredient_lines.py)
+does nothing, and a recipe with nothing to change gets no new version.
 """
 import argparse
 import json
@@ -108,6 +110,8 @@ def main():
             except FixError as e:
                 print(f"SKIPPED {recipe.get('name')}: {e}")
                 skipped += 1
+                continue
+            if new_lines == list(recipe.get("recipeIngredient") or []):
                 continue
             print(recipe.get("name"))
             for old, new in zip(recipe.get("recipeIngredient") or [], new_lines):

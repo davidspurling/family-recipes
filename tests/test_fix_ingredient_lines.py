@@ -73,3 +73,11 @@ def test_apply_needs_a_real_user(db, db_path, tmp_path):
 def test_a_bad_fixes_file_stops_at_once(db_path, tmp_path):
     result = run(db_path, tmp_path, [{"recipe_id": CAKE, "old": "x", "new": "y"}])
     assert result.returncode != 0 and "change 1 has no 'recipe'" in result.stderr
+
+
+def test_an_unchanged_line_does_nothing(db, db_path, tmp_path):
+    same = {"recipe_id": SOUP, "recipe": "Chicken Soup", "old": "2 carrots", "new": "2 carrots"}
+    result = run(db_path, tmp_path, [same], "--apply", "--by", ADMIN)
+    assert result.returncode == 0, result.stderr
+    assert "Saved 0 recipes; skipped 0." in result.stdout
+    assert history_count(db, SOUP) == 0
