@@ -54,8 +54,9 @@ so the code favors being easy to read and change over being clever.
   cookbook page, kept with the typed recipe
 - An optional nutrition estimate from USDA food data, per serving, with
   each ingredient line's match shown; logged-in family can fix a wrong
-  match once for every recipe (needs the recipe-nutrition package and its
-  USDA file, set with `RECIPE_NUTRITION_DB`)
+  match once for every recipe (needs
+  [recipe-nutrition](https://github.com/davidspurling/recipe-nutrition) and
+  its USDA food file, set with `RECIPE_NUTRITION_DB`)
 
 **Adding recipes**
 - Type them in, or import from a recipe website by pasting its address

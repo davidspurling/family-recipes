@@ -1,5 +1,6 @@
 # Exact package versions installed in the server's .venv (Python 3.12),
-# rebuilt on the server on 2026-11-27; recipe scaling added 2026-12-18.
+# rebuilt on the server on 2026-11-27; recipe scaling added 2026-12-18,
+# nutrition 2026-12-19.
 # Install locally with:
 #   .venv\Scripts\python -m pip install -r requirements.txt
 #
@@ -20,6 +21,11 @@ recipe-scaler[nlp] @ git+https://github.com/davidspurling/recipe-scaler@v0.1.1
                               # (or its parser) the page shows no buttons.
                               # Its NLTK data is installed separately on the server:
                               # .venv/bin/python -m nltk.downloader -d .venv/nltk_data averaged_perceptron_tagger_eng
+recipe-nutrition @ git+https://github.com/davidspurling/recipe-nutrition@v0.1.0
+                              # nutrition estimate (the apple button). Optional: without it,
+                              # or without its USDA food file (RECIPE_NUTRITION_DB, uploaded
+                              # once, not in git), recipe pages have no nutrition button.
+                              # Uses the same parser as recipe-scaler; no other packages.
 
 # --- Pulled in by the packages above ---
 # (recipe-scaler's parser: ingredient-parser-nlp, nltk, numpy, Pint and theirs,
