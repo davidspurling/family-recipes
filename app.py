@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from flask import (Flask, flash, g, jsonify, render_template, url_for, request, redirect, session, send_file,
                    send_from_directory)
 
-from helpers import (bots, categories, cookbook, db_setup, export, ingredient_lines, nutrition,
+from helpers import (bots, categories, cookbook, db_setup, export, ingredient_lines, line_check, nutrition,
                      recipe_history, recipe_images, recipe_lines, request_db, scaling, servings, site_settings,
                      tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
@@ -740,6 +740,15 @@ def save_recipe():
         else:
             log_activity("EDITED", recipe_json)
 
+        # A note about new or changed lines the parser may misread
+        old_lines = set()
+        if old_recipe:
+            old_lines = set(str(line).strip() for line in old_recipe.get('recipeIngredient') or [])
+        new_lines = [line for line in ingredients if str(line).strip() not in old_lines]
+        note = line_check_note(line_check.problems(new_lines))
+        if note:
+            flash(note, "warning")
+
     # The pictures, once the recipe they belong to is saved
     con = request_db.connection()
     for image_id in remove_ids:
@@ -753,6 +762,23 @@ def save_recipe():
 
     # Return to recipe view page
     return redirect(url_for('view', recipe_id=recipe_id))
+
+
+# At most this many lines in the note after saving
+LINE_NOTE_MAX = 5
+
+
+def line_check_note(problems):
+    """The note after saving for lines scaling and nutrition may misread,
+    or None when there are none."""
+    if not problems:
+        return None
+    shown = [f'"{line}": {problem}' for line, problem in problems[:LINE_NOTE_MAX]]
+    more = ""
+    if len(problems) > LINE_NOTE_MAX:
+        more = f" (and {len(problems) - LINE_NOTE_MAX} more)"
+    return ("Saved. These ingredient lines may not scale or count right - edit the recipe to fix them, "
+            "or leave them if they're fine: " + "; ".join(shown) + more)
 
 
 def picture_changes(recipe_id):
