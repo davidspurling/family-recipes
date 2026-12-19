@@ -1,5 +1,5 @@
 """
-Site settings in the database (site name, welcome line): starting
+Site settings in the database (site name, welcome line, scale buttons, Smart): starting
 values, and the admin Site Settings page.
 """
 import html
@@ -8,8 +8,8 @@ import sqlite3
 import pytest
 
 import config
-from helpers import db_setup, site_settings
-from conftest import ADMIN, ALICE, flashes, login_as
+from helpers import db_setup, scaling, site_settings
+from conftest import ADMIN, ALICE, CAKE, flashes, login_as
 
 
 def stored(path):
@@ -103,9 +103,10 @@ def test_menu_link_for_admins_only(client):
 def form(**overrides):
     """The page's form as it comes, with any changes."""
     values = site_settings.starting_values()
-    data = {"site_name": "Jane's Kitchen", "home_intro": values["home_intro"]}
+    data = {"site_name": "Jane's Kitchen", "home_intro": values["home_intro"], "scaling_on": "1",
+            "smart_scaling_on": "1"}
     data.update(overrides)
-    return data
+    return {key: value for key, value in data.items() if value is not None}   # None: left out
 
 
 @pytest.fixture
@@ -143,6 +144,54 @@ def test_nothing_changed(admin, caplog):
     admin.post("/site_settings", data=form())
     assert "Nothing changed" in flashes(admin)
     assert not any("SETTINGS" in r.getMessage() for r in caplog.records)
+
+
+def test_scale_buttons_on_by_default(admin):
+    text = page(admin)
+    assert 'id="scaling_on"' in text
+    assert text.split('id="scaling_on"')[1].split(">")[0].strip().endswith("checked")
+
+
+def test_turn_scale_buttons_off_and_on(admin, db, caplog, monkeypatch):
+    monkeypatch.setattr(scaling, "available", lambda: True)   # so only the setting hides them
+    caplog.set_level("INFO", logger="recipe_activity")
+    admin.post("/site_settings", data=form(scaling_on=None))           # box unticked: not sent
+    assert "Saved site settings" in flashes(admin)
+    assert site_settings.load(db)["scaling_on"] is False
+    recipe = admin.get(f"/view_recipe?recipe_id={CAKE}&scale=2").data.decode()
+    assert "scale-controls" not in recipe and "(2×)" not in recipe     # plain recipe
+    assert any(r.getMessage() == f"SETTINGS by {ADMIN} - scale buttons off" for r in caplog.records)
+
+    admin.post("/site_settings", data=form())
+    assert site_settings.load(db)["scaling_on"] is True
+    assert any(r.getMessage() == f"SETTINGS by {ADMIN} - scale buttons on" for r in caplog.records)
+
+
+def test_smart_scaling_on_by_default(admin):
+    text = page(admin)
+    assert text.split('id="smart_scaling_on"')[1].split(">")[0].strip().endswith("checked")
+
+
+@pytest.mark.skipif(not scaling.available(), reason="recipe-scaler[nlp] not installed")
+def test_turn_smart_scaling_off_and_on(admin, db, caplog):
+    caplog.set_level("INFO", logger="recipe_activity")
+    admin.get(f"/view_recipe?recipe_id={CAKE}&scale=2&mode=smart")      # Smart remembered
+    admin.post("/site_settings", data=form(smart_scaling_on=None))
+    assert site_settings.load(db)["smart_scaling_on"] is False
+    assert any(r.getMessage() == f"SETTINGS by {ADMIN} - Smart scaling off" for r in caplog.records)
+    recipe = admin.get(f"/view_recipe?recipe_id={CAKE}&scale=2&mode=smart").data.decode()
+    assert "(2×)" in recipe                          # scaled, Exact
+    assert "smart)" not in recipe and "Exact</a>" not in recipe and "Smart</a>" not in recipe
+
+    admin.post("/site_settings", data=form())
+    recipe = admin.get(f"/view_recipe?recipe_id={CAKE}&scale=2").data.decode()
+    assert "(2×, smart)" in recipe and "Smart</a>" in recipe      # remembered choice is back
+    assert any(r.getMessage() == f"SETTINGS by {ADMIN} - Smart scaling on" for r in caplog.records)
+
+
+def test_says_when_the_scaler_isnt_installed(admin, monkeypatch):
+    monkeypatch.setattr(scaling, "available", lambda: False)
+    assert "The recipe scaler isn't installed on this server" in page(admin)
 
 
 @pytest.mark.parametrize("overrides, message", [

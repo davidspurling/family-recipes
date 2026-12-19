@@ -814,16 +814,22 @@ def view():
     ingredients = recipe_lines.items(recipe_json.get('recipeIngredient'))
     directions = recipe_lines.items(recipe_json.get('recipeInstruction'))
 
-    # Scale buttons (only if recipe-scaler is installed). Exact or Smart is
-    # remembered for the next recipe; the scale itself is not.
-    can_scale = scaling.available()
+    # Scale buttons (only if recipe-scaler is installed and they're on in
+    # Site Settings). Exact or Smart is remembered for the next recipe; the
+    # scale itself is not. With Smart turned off in Site Settings, scaling is
+    # always Exact and there's no choice.
+    settings = current_site_settings()
+    can_scale = settings['scaling_on'] and scaling.available()
+    can_choose_smart = can_scale and settings['smart_scaling_on']
     scale = "1"
     if can_scale:
         scale = scaling.factor_from(request.args.get('scale'))
-    scale_mode = scaling.mode_from(request.args.get('mode'), session.get('scale_mode'))
+    scale_mode = scaling.EXACT
+    if can_choose_smart:
+        scale_mode = scaling.mode_from(request.args.get('mode'), session.get('scale_mode'))
+        if request.args.get('mode') in scaling.MODES:
+            session['scale_mode'] = scale_mode
     scale_notes = []
-    if request.args.get('mode') in scaling.MODES:
-        session['scale_mode'] = scale_mode
     if scale != "1":
         ingredients = scaling.scale_items(ingredients, scale, scale_mode)
         scale_notes = scaling.notes_box(ingredients, scaling.recipe_notes(scale, scaling.is_baked(directions)))
@@ -834,8 +840,8 @@ def view():
                            schema=recipe_schema(recipe_json, url_for('view', recipe_id=recipe_id, _external=True),
                                                 kitchen),
                            ingredients=ingredients, directions=directions,
-                           can_scale=can_scale, scale=scale, scale_mode=scale_mode, scale_notes=scale_notes,
-                           scale_factors=scaling.FACTORS,
+                           can_scale=can_scale, can_choose_smart=can_choose_smart, scale=scale,
+                           scale_mode=scale_mode, scale_notes=scale_notes, scale_factors=scaling.FACTORS,
                            used_tags=used_tags, aval_tags=aval_tags, has_history=has_history,
                            comments=comments,
                            images=recipe_images.for_recipe(request_db.connection(), recipe_id))
@@ -1324,34 +1330,50 @@ def users_page():
     return back("Unknown action")
 
 
-# Site Settings: the site name and welcome line
+# Site Settings: the site name, welcome line, scale buttons and Smart scaling
 @app.route("/site_settings", methods=['GET', 'POST'])
 @admin_required("change site settings")
 def site_settings_page():
     current = current_site_settings()
 
-    def show(site_name, home_intro):
+    def show(site_name, home_intro, scaling_on, smart_scaling_on):
         return render_template('site_settings.html', page_title="Site Settings",
                                site_name=site_name, home_intro_text=home_intro,
+                               scaling_on=scaling_on, smart_scaling_on=smart_scaling_on,
+                               scaler_installed=scaling.available(),
                                https=config.HTTPS, settings_file=config.SETTINGS_FILE)
 
     if request.method == 'GET':
-        return show(current['site_name'], current['home_intro'])
+        return show(current['site_name'], current['home_intro'], current['scaling_on'],
+                    current['smart_scaling_on'])
 
     site_name = tidy(request.form.get('site_name'))
     home_intro = tidy(request.form.get('home_intro'))
+    scaling_on = request.form.get('scaling_on') == "1"      # a ticked checkbox sends "1"
+    smart_scaling_on = request.form.get('smart_scaling_on') == "1"
     problem = site_text_problem(site_name, home_intro)
     if problem:
         flash(problem, "danger")
-        return show(site_name, home_intro)
+        return show(site_name, home_intro, scaling_on, smart_scaling_on)
 
     changes = []
     if site_name != current['site_name']:
         changes.append(f"site name {current['site_name']!r} -> {site_name!r}")
     if home_intro != current['home_intro']:
         changes.append("welcome line changed")
+    if scaling_on != current['scaling_on']:
+        if scaling_on:
+            changes.append("scale buttons on")
+        else:
+            changes.append("scale buttons off")
+    if smart_scaling_on != current['smart_scaling_on']:
+        if smart_scaling_on:
+            changes.append("Smart scaling on")
+        else:
+            changes.append("Smart scaling off")
 
-    site_settings.save(request_db.connection(), site_name=site_name, home_intro=home_intro)
+    site_settings.save(request_db.connection(), site_name=site_name, home_intro=home_intro,
+                       scaling_on=scaling_on, smart_scaling_on=smart_scaling_on)
     if changes:
         activity_log.info(f'{"SETTINGS":<8} by {session.get("user_email")} - {"; ".join(changes)}')
         flash("Saved site settings", "success")

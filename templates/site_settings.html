@@ -21,6 +21,29 @@
             </div>
          </div>
 
+         <div class="card mb-3">
+            <div class="card-body">
+               <h2 class="h5">Recipe pages</h2>
+               <div class="form-check">
+                  <input id="scaling_on" name="scaling_on" type="checkbox" value="1" class="form-check-input"
+                         {% if scaling_on %}checked{% endif %}>
+                  <label for="scaling_on" class="form-check-label">Scale buttons
+                     <small class="text-muted">(&frac12;&times; to 3&times; on each recipe's ingredients)</small></label>
+               </div>
+               <div class="form-check ml-4 mt-1">
+                  <input id="smart_scaling_on" name="smart_scaling_on" type="checkbox" value="1" class="form-check-input"
+                         {% if smart_scaling_on %}checked{% endif %}>
+                  <label for="smart_scaling_on" class="form-check-label">Smart scaling
+                     <small class="text-muted">(an Exact/Smart choice once a recipe is scaled; Smart scales salt,
+                        spices and chili a little less. Off: always Exact. Only with scale buttons on.)</small></label>
+               </div>
+               {% if not scaler_installed %}
+               <p class="small text-muted mb-0 mt-1">The recipe scaler isn't installed on this server, so recipe
+                  pages have no scale buttons either way (see requirements.txt).</p>
+               {% endif %}
+            </div>
+         </div>
+
          <button type="submit" class="btn btn-primary">Save settings</button>
       </form>
 

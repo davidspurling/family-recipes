@@ -59,7 +59,7 @@
                      title="{% if key == '1' %}As written{% else %}Make {{ label }} the recipe{% endif %}">{{ label }}</a>
                   {% endfor %}
                </div>
-               {% if scale != "1" %}
+               {% if scale != "1" and can_choose_smart %}
                <div class="btn-group btn-group-sm ml-1" role="group" aria-label="How to scale">
                   <a href="{{ url_for('view', recipe_id=data.uuid, scale=scale, mode='exact', _anchor='ingredients') }}"
                      class="btn {% if scale_mode == 'exact' %}btn-secondary active{% else %}btn-outline-secondary{% endif %}"
