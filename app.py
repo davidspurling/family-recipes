@@ -22,6 +22,14 @@ from helpers.user_db import UserDB, name_to_show
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 
+# Errors the helpers log (e.g. a recipe line that couldn't be scaled) go
+# where the server's own errors go: Gunicorn's error.log on the server.
+# Run locally, Python prints them on the console instead.
+_server_errors = logging.getLogger("gunicorn.error")
+if _server_errors.handlers:
+    logging.getLogger("helpers").handlers = _server_errors.handlers
+    logging.getLogger("helpers").setLevel(logging.WARNING)
+
 # Each page opens one database connection when it first needs it
 # (request_db.connection()) and closes it here when the page is done
 app.teardown_appcontext(request_db.close)
