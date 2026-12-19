@@ -15,6 +15,7 @@ on top of the package's own table.
 """
 import copy
 import importlib.util
+import itertools
 import os
 from datetime import datetime
 
@@ -39,6 +40,8 @@ SHOWN = (
 SUB_KEYS = ("saturated_fat_g", "fiber_g", "sugars_g")
 
 NO_NAME = "no ingredient name"
+# Words of a search used (more would make the fewer-words retry slow)
+MAX_SEARCH_WORDS = 6
 MAX_GRAMS = 100000
 
 
@@ -142,21 +145,52 @@ def line_dict(text, reason=None, name=None, fdc_id=None, food=None):
 
 # ---------------------------------------------------------------- finding foods
 def search(query, limit=20):
-    """USDA foods for the Change box: [{"fdc_id", "description", "kcal"}]
-    (kcal per 100 g, or None)."""
+    """USDA foods for the Change box: {"all_words": bool, "foods": [{"fdc_id",
+    "description", "kcal"}]} (kcal per 100 g, or None).
+
+    Foods with every word come first. When none has them all, the search
+    leaves out one word at a time, then two, and so on ("chicken bouillon
+    powder" finds "Soup, chicken broth or bouillon, dry"); all_words is
+    then False, so the page can say so.
+    """
     from recipe_nutrition.calculate import ENERGY_KEY, nutrients_per_100g
     from recipe_nutrition.foods import FoodDatabase
 
+    words = str(query or "")[:100].split()[:MAX_SEARCH_WORDS]
     db = FoodDatabase(config.NUTRITION_DB)
     try:
+        foods = []
+        all_words = True
+        for size in range(len(words), 0, -1):
+            foods = foods_with_words(db, words, size, limit)
+            if foods:
+                all_words = size == len(words)
+                break
         found = []
-        for food in db.search(str(query or "")[:100], limit=limit):
+        for food in foods:
             per_100g, notes = nutrients_per_100g(db.nutrients(food.fdc_id), {})
             found.append({"fdc_id": food.fdc_id, "description": food.description,
                           "kcal": per_100g.get(ENERGY_KEY)})
-        return found
+        return {"all_words": all_words, "foods": found}
     finally:
         db.close()
+
+
+def foods_with_words(db, words, size, limit):
+    """Foods that have some `size` of the words, each food once, at most
+    limit. Choices that keep the last words come first: in an ingredient
+    name the main word is usually last ("granulated garlic")."""
+    found = []
+    seen = set()
+    for chosen in itertools.combinations(reversed(words), size):
+        chosen = reversed(chosen)       # back in the query's order
+        for food in db.search(" ".join(chosen), limit=limit):
+            if food.fdc_id not in seen:
+                seen.add(food.fdc_id)
+                found.append(food)
+        if len(found) >= limit:
+            break
+    return found[:limit]
 
 
 def food_description(fdc_id):

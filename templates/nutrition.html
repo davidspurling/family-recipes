@@ -184,11 +184,15 @@
          fetch({{ url_for('nutrition_search')|tojson }} + "?q=" + encodeURIComponent(query),
                {credentials: "same-origin"})
             .then(function (r) { return r.json(); })
-            .then(function (foods) {
+            .then(function (answer) {
+               var foods = answer.foods;
                results.innerHTML = "";
                if (!foods.length) {
-                  results.innerHTML = '<p class="text-muted mb-0">No foods found. Try fewer or other words.</p>';
+                  results.innerHTML = '<p class="text-muted mb-0">No foods found. Try other words.</p>';
                   return;
+               }
+               if (!answer.all_words) {
+                  results.innerHTML = '<p class="text-muted mb-1">No food has all those words; these have some.</p>';
                }
                foods.forEach(function (food) {
                   var label = document.createElement("label");

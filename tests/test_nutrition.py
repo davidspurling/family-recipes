@@ -185,7 +185,8 @@ def test_logged_in_can_search_and_change_a_food(client, db, usda_file):
     login_as(client, ALICE)
     assert "data-change" in page(client)
     found = client.get("/nutrition/search?q=Cocoa+powder").get_json()
-    assert found == [{"fdc_id": COCOA, "description": "Cocoa, dry powder, unsweetened", "kcal": 228}]
+    assert found == {"all_words": True,
+                     "foods": [{"fdc_id": COCOA, "description": "Cocoa, dry powder, unsweetened", "kcal": 228}]}
 
     response = client.post("/nutrition/fix_food",
                            data={"recipe_id": CAKE, "name": "Cocoa Powder", "fdc_id": str(FLOUR)})
@@ -241,3 +242,19 @@ def test_fixes_need_login_and_csrf(client, db, usda_file):
     client.post("/nutrition/fix_food", data={"recipe_id": CAKE, "name": "flour", "fdc_id": str(FLOUR),
                                               "csrf_token": "wrong"})
     assert db.execute("SELECT COUNT(*) FROM nutrition_food_tbl").fetchone()[0] == 0
+
+
+@needs_nutrition
+def test_search_tries_fewer_words(usda_file):
+    # No food has "dutch", so the foods with the other words
+    found = nutrition.search("dutch cocoa powder")
+    assert found["all_words"] is False
+    assert [food["fdc_id"] for food in found["foods"]] == [COCOA]
+    # "whole" in chicken, "raw" in chicken and carrots: the pair first, then each word
+    found = nutrition.search("whole raw")
+    assert found["all_words"] is True
+    assert [food["fdc_id"] for food in found["foods"]] == [CHICKEN]
+    # The last word is usually the food: "whole" alone would find chicken first
+    assert [food["fdc_id"] for food in nutrition.search("whole carrots")["foods"]] == [CARROTS, CHICKEN]
+    assert nutrition.search("caviar") == {"all_words": True, "foods": []}
+    assert nutrition.search("") == {"all_words": True, "foods": []}
