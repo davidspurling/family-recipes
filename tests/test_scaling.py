@@ -114,6 +114,14 @@ def test_smart_or_exact_is_remembered(client):
     assert "mode=smart" in page
 
 
+@needs_scaler
+def test_scale_buttons_dont_add_to_browser_history(client):
+    # They swap the page (location.replace), so Back leaves the recipe at once
+    page = client.get(f"/view_recipe?recipe_id={CAKE}").data.decode()
+    assert 'querySelectorAll(".scale-controls a")' in page
+    assert "location.replace(link.href)" in page
+
+
 def test_no_buttons_without_the_scaler(client, monkeypatch):
     monkeypatch.setattr(scaling, "available", lambda: False)
     page = client.get(f"/view_recipe?recipe_id={CAKE}&scale=2").data.decode()

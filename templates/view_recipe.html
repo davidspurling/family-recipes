@@ -295,6 +295,20 @@
             if (window.jQuery && jQuery.fn.tooltip) jQuery(".note-icon").tooltip();
          });
 
+         // Scale and Exact/Smart buttons swap this page for the scaled one
+         // instead of adding a page to the browser's history, so Back leaves
+         // the recipe in one step. A Ctrl/Cmd/Shift or middle click still
+         // opens a new tab or window; without scripts they are plain links.
+         {% if can_scale %}
+         document.querySelectorAll(".scale-controls a").forEach(function (link) {
+            link.addEventListener("click", function (event) {
+               if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+               event.preventDefault();
+               location.replace(link.href);
+            });
+         });
+         {% endif %}
+
          // Tap a step to gray it out, so you don't lose your place while cooking
          document.querySelectorAll("ol.steps li:not(.heading)").forEach(function (step) {
             step.addEventListener("click", function () { step.classList.toggle("done"); });
