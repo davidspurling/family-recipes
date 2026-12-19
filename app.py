@@ -9,10 +9,12 @@ import logging
 from urllib.parse import urlparse
 from datetime import datetime, timedelta
 
-from flask import Flask, flash, g, render_template, url_for, request, redirect, session, send_file, send_from_directory
+from flask import (Flask, flash, g, jsonify, render_template, url_for, request, redirect, session, send_file,
+                   send_from_directory)
 
-from helpers import (bots, categories, cookbook, db_setup, export, ingredient_lines, recipe_history,
-                     recipe_images, recipe_lines, request_db, scaling, site_settings, tags)
+from helpers import (bots, categories, cookbook, db_setup, export, ingredient_lines, nutrition,
+                     recipe_history, recipe_images, recipe_lines, request_db, scaling, servings, site_settings,
+                     tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
 from helpers.jinja_functions import get_user_name
 from helpers.recipe_db import RecipeDB
@@ -637,6 +639,7 @@ def save_recipe():
     recipe_id = request.form.get('uuid')
     category = request.form.getlist('category')
     recipe_name = request.form.get('recipe_name')
+    recipe_yield, servings_problem = servings.from_form(request.form.get('servings'))
     # Section headings: the editor's heading button sends a flag per line
     ingredients = recipe_lines.from_form(request.form.getlist('ingred[]'),
                                          request.form.getlist('ingred_heading[]'))
@@ -653,11 +656,15 @@ def save_recipe():
         """The form again with everything typed, so nothing is lost."""
         flash(message, "danger")
         typed = {"uuid": recipe_id, "name": recipe_name, "recipeCategory": category[0],
+                 "recipeYield": request.form.get('servings') or '',
                  "recipeIngredient": ingredients, "recipeInstruction": instructions,
                  "story": (request.form.get('story') or '').strip()[:4000]}
         recipe_db = RecipeDB(request_db.connection())
         saved = recipe_db.get_recipe_by_id(recipe_id) is not None
         return editor_page(typed, saved=saved, page_title="Edit " + (recipe_name or "Recipe"))
+
+    if servings_problem:
+        return show_again(servings_problem)
 
     # Only the site's own categories (the form only offers those), spelt as listed
     listed = categories.matching(category[0], current_categories())
@@ -703,6 +710,11 @@ def save_recipe():
     # Put the form's values into the recipe
     recipe_json['recipeCategory'] = listed
     recipe_json['name'] = recipe_name
+    # Servings. Recipes from the template store "" when there are none, older
+    # ones nothing: leave either alone unless a number was typed or removed,
+    # so saving an unchanged recipe doesn't count as a change
+    if recipe_yield or recipe_json.get('recipeYield'):
+        recipe_json['recipeYield'] = recipe_yield
     recipe_json['recipeIngredient'] = ingredients
     recipe_json['recipeInstruction'] = instructions
     # Family story - only stored when filled in, so older recipes saved
@@ -842,6 +854,7 @@ def view():
                            ingredients=ingredients, directions=directions,
                            can_scale=can_scale, can_choose_smart=can_choose_smart, scale=scale,
                            scale_mode=scale_mode, scale_notes=scale_notes, scale_factors=scaling.FACTORS,
+                           show_nutrition=nutrition_shown(recipe_json),
                            used_tags=used_tags, aval_tags=aval_tags, has_history=has_history,
                            comments=comments,
                            images=recipe_images.for_recipe(request_db.connection(), recipe_id))
@@ -1023,6 +1036,82 @@ def recipe_card():
                            ingredients=recipe_lines.items(recipe_json.get('recipeIngredient')),
                            directions=recipe_lines.items(recipe_json.get('recipeInstruction')),
                            corner_icon=card_corner_icon())
+
+
+# ---------------------------------------------------------------- nutrition
+def nutrition_shown(recipe):
+    """True if this recipe gets the nutrition button and page."""
+    if not current_site_settings()['nutrition_on']:
+        return False
+    return nutrition.available() and nutrition.for_recipe(recipe)
+
+
+# The nutrition estimate: opened in its own tab from the recipe page
+@app.route("/nutrition")
+def nutrition_page():
+    recipe_id = request.args.get('recipe_id', '')
+    recipe_json = RecipeDB(request_db.connection()).get_recipe_by_id(recipe_id)
+    if recipe_json is None:
+        flash("Recipe not found", "danger")
+        return redirect(url_for('index'))
+    if not nutrition_shown(recipe_json):
+        flash("This recipe has no nutrition estimate", "info")
+        return redirect(url_for('view', recipe_id=recipe_id))
+
+    result = nutrition.estimate(recipe_json, request_db.connection())
+    return render_template('nutrition.html', page_title=f"Nutrition: {recipe_json.get('name')}",
+                           recipe=recipe_json, result=result, shown=nutrition.SHOWN, sub_keys=nutrition.SUB_KEYS,
+                           stored_servings=servings.number(recipe_json.get('recipeYield')),
+                           servings_as_text=servings.as_text,
+                           can_fix=bool(session.get('user_email')))
+
+
+# The Change box's food search (JSON for the page's script)
+@app.route("/nutrition/search")
+@login_required
+def nutrition_search():
+    return jsonify(nutrition.search(request.args.get('q')))
+
+
+def nutrition_fixed(recipe_id, message):
+    """Back to the recipe's nutrition page, at the line table."""
+    if message:
+        flash(message, "danger")
+    return redirect(url_for('nutrition_page', recipe_id=recipe_id, _anchor='lines'))
+
+
+# A fix for every recipe: the food an ingredient name stands for
+@app.route("/nutrition/fix_food", methods=['POST'])
+@login_required
+def nutrition_fix_food():
+    recipe_id = request.form.get('recipe_id', '')
+    name = (request.form.get('name') or '').strip(" .").lower()
+    fdc_id = request.form.get('fdc_id')
+    try:
+        description = nutrition.save_food(request_db.connection(), name, fdc_id, session.get('user_email'))
+    except nutrition.FixError as e:
+        return nutrition_fixed(recipe_id, str(e))
+    activity_log.info(f'{"NUTRITION":<8} by {session.get("user_email")} - "{name}" -> {description} ({fdc_id})')
+    flash(f'Every recipe now counts "{name}" as {description}', "success")
+    return nutrition_fixed(recipe_id, None)
+
+
+# A fix for every recipe: grams in one unit of a food ("1 can" = 595 g)
+@app.route("/nutrition/fix_size", methods=['POST'])
+@login_required
+def nutrition_fix_size():
+    recipe_id = request.form.get('recipe_id', '')
+    fdc_id = request.form.get('fdc_id')
+    unit = request.form.get('unit')
+    grams = request.form.get('grams')
+    try:
+        description = nutrition.save_size(request_db.connection(), fdc_id, unit, grams, session.get('user_email'))
+    except nutrition.FixError as e:
+        return nutrition_fixed(recipe_id, str(e))
+    activity_log.info(f'{"NUTRITION":<8} by {session.get("user_email")} - 1 {unit} of {description} ({fdc_id}) '
+                      f'= {grams} g')
+    flash(f"Saved: 1 {unit} of {description} = {grams} g, for every recipe", "success")
+    return nutrition_fixed(recipe_id, None)
 
 
 def load_history(recipe_id):
@@ -1330,50 +1419,49 @@ def users_page():
     return back("Unknown action")
 
 
-# Site Settings: the site name, welcome line, scale buttons and Smart scaling
+# Site Settings: the site name, welcome line, and the recipe page switches
+# On/off switches on the Site Settings page: setting -> words for the activity log
+SITE_SWITCHES = {"scaling_on": "scale buttons", "smart_scaling_on": "Smart scaling",
+                 "nutrition_on": "nutrition estimate"}
+
+
 @app.route("/site_settings", methods=['GET', 'POST'])
 @admin_required("change site settings")
 def site_settings_page():
     current = current_site_settings()
 
-    def show(site_name, home_intro, scaling_on, smart_scaling_on):
+    def show(site_name, home_intro, switches):
         return render_template('site_settings.html', page_title="Site Settings",
-                               site_name=site_name, home_intro_text=home_intro,
-                               scaling_on=scaling_on, smart_scaling_on=smart_scaling_on,
-                               scaler_installed=scaling.available(),
+                               site_name=site_name, home_intro_text=home_intro, switches=switches,
+                               scaler_installed=scaling.available(), nutrition_installed=nutrition.available(),
                                https=config.HTTPS, settings_file=config.SETTINGS_FILE)
 
     if request.method == 'GET':
-        return show(current['site_name'], current['home_intro'], current['scaling_on'],
-                    current['smart_scaling_on'])
+        switches = {key: current[key] for key in SITE_SWITCHES}
+        return show(current['site_name'], current['home_intro'], switches)
 
     site_name = tidy(request.form.get('site_name'))
     home_intro = tidy(request.form.get('home_intro'))
-    scaling_on = request.form.get('scaling_on') == "1"      # a ticked checkbox sends "1"
-    smart_scaling_on = request.form.get('smart_scaling_on') == "1"
+    # A ticked checkbox sends "1"; an unticked one sends nothing
+    switches = {key: request.form.get(key) == "1" for key in SITE_SWITCHES}
     problem = site_text_problem(site_name, home_intro)
     if problem:
         flash(problem, "danger")
-        return show(site_name, home_intro, scaling_on, smart_scaling_on)
+        return show(site_name, home_intro, switches)
 
     changes = []
     if site_name != current['site_name']:
         changes.append(f"site name {current['site_name']!r} -> {site_name!r}")
     if home_intro != current['home_intro']:
         changes.append("welcome line changed")
-    if scaling_on != current['scaling_on']:
-        if scaling_on:
-            changes.append("scale buttons on")
-        else:
-            changes.append("scale buttons off")
-    if smart_scaling_on != current['smart_scaling_on']:
-        if smart_scaling_on:
-            changes.append("Smart scaling on")
-        else:
-            changes.append("Smart scaling off")
+    for key, words in SITE_SWITCHES.items():
+        if switches[key] != current[key]:
+            if switches[key]:
+                changes.append(f"{words} on")
+            else:
+                changes.append(f"{words} off")
 
-    site_settings.save(request_db.connection(), site_name=site_name, home_intro=home_intro,
-                       scaling_on=scaling_on, smart_scaling_on=smart_scaling_on)
+    site_settings.save(request_db.connection(), site_name=site_name, home_intro=home_intro, **switches)
     if changes:
         activity_log.info(f'{"SETTINGS":<8} by {session.get("user_email")} - {"; ".join(changes)}')
         flash("Saved site settings", "success")

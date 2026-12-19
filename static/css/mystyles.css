@@ -310,3 +310,24 @@ h2 > .fa-solid, h2 > .fa-regular { color: var(--teal); }
   border-top: 1px solid var(--tan);
 }
 .edit-actions .btn-link { margin-right: .5rem; }
+
+/* Nutrition page (templates/nutrition.html) */
+.nutrition-page .servings-box { width: 5.5rem; }
+.nutrition-page .facts td { padding: .3rem .6rem; }
+.nutrition-page .facts tr.big td { font-size: 1.3rem; font-weight: 700; color: var(--brown); }
+.nutrition-page .facts tr.sub td:first-child { padding-left: 1.6rem; color: var(--gray-text); }
+.nutrition-lines td { vertical-align: top; }
+.nutrition-lines .food { color: var(--gray-text); }
+.nutrition-lines tr.not-counted td { background: var(--gold-pale); }
+.link-btn { background: none; border: none; color: var(--teal); padding: 0; font-size: .85rem; }
+.link-btn:hover, .link-btn:focus { color: var(--teal-dark); text-decoration: underline; }
+/* Its Change and Set weight boxes, over a dimmed page */
+.dialog-back { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, .35);
+               display: none; align-items: flex-start; justify-content: center; padding-top: 8vh; z-index: 1050; }
+.dialog-back.on { display: flex; }
+.dialog { background: #fff; border-radius: 6px; width: 560px; max-width: 94vw; padding: 1.2rem;
+          border-top: 4px solid var(--marigold); max-height: 84vh; overflow-y: auto; }
+.food-results label { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem .4rem; margin: 0;
+                      border-bottom: 1px solid var(--tan); cursor: pointer; }
+.food-results label:hover { background: var(--gold-wash); }
+.food-results .kcal { color: var(--gray-text); white-space: nowrap; font-size: .85rem; }

@@ -1,8 +1,9 @@
 """
 Site settings kept in the database: the site name, the home page welcome
-line, and whether recipe pages have scale buttons and the Exact/Smart
-choice (changed on the Site Settings page); and the printable cookbook's
-title page (changed on the Printable Cookbook page).
+line, and whether recipe pages have scale buttons, the Exact/Smart
+choice and the nutrition estimate (changed on the Site Settings page);
+and the printable cookbook's title page (changed on the Printable
+Cookbook page).
 
 They live in site_settings_tbl, one row per setting, with the value as JSON.
 A new database gets the starting values from config (the setup page then
@@ -15,13 +16,13 @@ import sqlite3
 
 import config
 
-KEYS = ("site_name", "home_intro", "scaling_on", "smart_scaling_on", "cookbook_title",
+KEYS = ("site_name", "home_intro", "scaling_on", "smart_scaling_on", "nutrition_on", "cookbook_title",
         "cookbook_subtitle", "cookbook_dedication")
 
 
 def starting_values():
     return {"site_name": config.STARTING_SITE_NAME, "home_intro": config.STARTING_HOME_INTRO,
-            "scaling_on": True, "smart_scaling_on": True,
+            "scaling_on": True, "smart_scaling_on": True, "nutrition_on": True,
             "cookbook_title": "A Family Cookbook", "cookbook_subtitle": "", "cookbook_dedication": ""}
 
 

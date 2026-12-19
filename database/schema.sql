@@ -127,3 +127,22 @@ CREATE TABLE IF NOT EXISTS recipe_category_tbl(
    category_name TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
    position INTEGER NOT NULL
 );
+
+-- Nutrition estimate fixes made on a recipe's nutrition page, for every
+-- recipe (helpers/nutrition.py). They go on top of the recipe-nutrition
+-- package's own table. A food for an ingredient name ("flour" -> FDC ID):
+CREATE TABLE IF NOT EXISTS nutrition_food_tbl(
+   name TEXT NOT NULL PRIMARY KEY,
+   fdc_id INTEGER NOT NULL,
+   changed_by TEXT,
+   changed_at TEXT
+);
+-- ...and grams in one unit of a food ("can", "count" = one item):
+CREATE TABLE IF NOT EXISTS nutrition_size_tbl(
+   fdc_id INTEGER NOT NULL,
+   unit TEXT NOT NULL,
+   grams REAL NOT NULL,
+   changed_by TEXT,
+   changed_at TEXT,
+   PRIMARY KEY (fdc_id, unit)
+);

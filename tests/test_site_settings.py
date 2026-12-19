@@ -104,7 +104,7 @@ def form(**overrides):
     """The page's form as it comes, with any changes."""
     values = site_settings.starting_values()
     data = {"site_name": "Jane's Kitchen", "home_intro": values["home_intro"], "scaling_on": "1",
-            "smart_scaling_on": "1"}
+            "smart_scaling_on": "1", "nutrition_on": "1"}
     data.update(overrides)
     return {key: value for key, value in data.items() if value is not None}   # None: left out
 

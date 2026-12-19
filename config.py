@@ -27,6 +27,7 @@ Environment variables:
    RECIPE_SECRET_KEY_FILE  secret key file    (default: <data>/secret_key)
    RECIPE_COOKBOOK         cookbook PDF       (default: cookbook.pdf next to the database)
    RECIPE_IMAGE_DIR        recipe pictures    (default: recipe_images next to the database)
+   RECIPE_NUTRITION_DB     USDA food data     (default: <data>/fdc.sqlite; see recipe-nutrition)
    SECRET_KEY              the secret key itself, instead of a file
    RECIPE_HTTPS            1 when the site is served over HTTPS
 """
@@ -201,6 +202,11 @@ COOKBOOK_PDF = os.path.abspath(os.environ.get("RECIPE_COOKBOOK")
 # also next to the database by default
 RECIPE_IMAGE_DIR = os.path.abspath(os.environ.get("RECIPE_IMAGE_DIR")
                                    or os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "recipe_images"))
+
+# USDA FoodData Central foods for the nutrition estimate, built by the
+# recipe-nutrition package (recipe-nutrition-import). Optional: without it
+# recipe pages have no nutrition button.
+NUTRITION_DB = os.path.abspath(os.environ.get("RECIPE_NUTRITION_DB") or os.path.join(DATA_DIR, "fdc.sqlite"))
 
 
 # ---------------------------------------------------------------- icons

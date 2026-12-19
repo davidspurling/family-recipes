@@ -6,7 +6,7 @@ A small, private-feeling website for one family's recipes: everyone can find
 them, add their own, leave notes, and print them - from any phone or computer.
 
 **Built with:** Python 3.12, Flask, SQLite, Jinja templates, Bootstrap 4,
-jQuery, WeasyPrint (PDF cookbook), Pillow (pictures), Gunicorn, and pytest (711 tests).
+jQuery, WeasyPrint (PDF cookbook), Pillow (pictures), Gunicorn, and pytest (733 tests).
 
 **In use:** it has run our family's real recipe collection since 2015 -
 about 400 recipes shared across several households.
@@ -52,6 +52,10 @@ so the code favors being easy to read and change over being clever.
 - A family story with each recipe - where it came from, who made it
 - A picture of the original: a photo or scan of the handwritten card or
   cookbook page, kept with the typed recipe
+- An optional nutrition estimate from USDA food data, per serving, with
+  each ingredient line's match shown; logged-in family can fix a wrong
+  match once for every recipe (needs the recipe-nutrition package and its
+  USDA file, set with `RECIPE_NUTRITION_DB`)
 
 **Adding recipes**
 - Type them in, or import from a recipe website by pasting its address

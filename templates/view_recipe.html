@@ -28,6 +28,10 @@
                         <i class="fa-regular fa-note-sticky fa-fw"></i> Recipe card</a>
                   </span>
                </span>
+               {% if show_nutrition %}
+                  <a href="{{ url_for('nutrition_page', recipe_id=data.uuid) }}" target="_blank" rel="noopener"
+                     title="Nutrition (estimate)" aria-label="Nutrition (estimate)" class="ml-2"><i class="fa-solid fa-apple-whole"></i></a>
+               {% endif %}
             </span>
             <button id="wakeLockBtn" type="button" class="btn btn-sm btn-outline-secondary hidden-print float-right mt-2" hidden
                     title="Stops the screen dimming or locking while you cook">

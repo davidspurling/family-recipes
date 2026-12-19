@@ -11,8 +11,9 @@ Only what's shown changes; the saved recipe never does.
 """
 import importlib.util
 import logging
-import threading
 from fractions import Fraction
+
+from helpers import parser_lock
 
 # The choices on the page: URL value -> (multiplier, button label)
 FACTORS = {
@@ -29,11 +30,6 @@ MODES = (EXACT, SMART)
 DEFAULT_MODE = EXACT
 
 NOT_SCALED_NOTE = "Couldn't read this amount: not scaled."
-
-# The parser keeps one model per process and writes each line's working
-# results onto it, so two threads parsing at once could mix up their lines.
-# One line at a time, then (a recipe takes about 0.01 s).
-_parse_lock = threading.Lock()
 DIRECTIONS_NOTE = "Amounts in the directions aren't changed."
 
 # Icon for a note we have no icon for (e.g. one added to recipe-scaler later)
@@ -152,9 +148,10 @@ def scale_items(items, factor_key, mode):
 
 
 def parse_line(text):
-    """The parser's reading of one ingredient line (one thread at a time)."""
+    """The parser's reading of one ingredient line (one thread at a time:
+    see parser_lock)."""
     from recipe_scaler.adapters.ingredient_parser_nlp import parse
-    with _parse_lock:
+    with parser_lock.LOCK:
         return parse(text)
 
 

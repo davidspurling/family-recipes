@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% macro amount(key, unit, value) -%}
+   {%- if unit == "" or unit == "mg" or value >= 10 -%}{{ "{:,.0f}".format(value) }}{%- else -%}{{ "%.1f"|format(value) }}{%- endif -%}
+   {%- if unit %} {{ unit }}{% endif -%}
+{%- endmacro %}
+
+{% block content %}
+{% set first_servings = stored_servings or 1 %}
+{% set servings_text = servings_as_text(first_servings) %}
+<div class="container nutrition-page" style="max-width: 900px">
+   <h1 class="h3">{{ recipe.name }} <small class="text-muted">Nutrition estimate</small></h1>
+   <p class="mb-3">
+      <a href="{{ url_for('view', recipe_id=recipe.uuid) }}" class="small"><i class="fa-solid fa-arrow-left"></i>
+         Back to the recipe</a>
+   </p>
+
+   <div class="row">
+      <div class="col-md-5">
+         <div class="card mb-3"><div class="card-body">
+            <div class="form-inline mb-2">
+               <label for="servings" class="mr-2">Servings</label>
+               <input id="servings" type="number" min="0.5" max="1000" step="any" class="form-control form-control-sm servings-box"
+                      value="{{ servings_text }}">
+            </div>
+            <p class="small text-muted mb-2">
+               {% if stored_servings %}
+                  The recipe says {{ servings_text }}. Change it here to see other
+                  portions; the recipe isn't changed.
+               {% else %}
+                  This recipe has no servings count, so these are whole-recipe totals. Type how many it serves.
+               {% endif %}
+            </p>
+            <table class="facts w-100">
+               {% for key, label, unit in shown %}
+               <tr class="{% if key == 'energy_kcal' %}big{% elif key in sub_keys %}sub{% endif %}">
+                  <td>{{ label }}</td>
+                  <td class="text-right" data-key="{{ key }}" data-unit="{{ unit }}">
+                     {{ amount(key, unit, result.totals[key] / first_servings) }}</td>
+               </tr>
+               {% endfor %}
+            </table>
+            <p class="small text-muted mt-2 mb-0" id="per-label">
+               {% if first_servings == 1 %}Whole recipe.{% else %}Per serving, the recipe divided into
+               {{ servings_text }}.{% endif %}</p>
+         </div></div>
+      </div>
+      <div class="col-md-7">
+         {% if result.not_counted %}
+         <div class="alert alert-warning small">
+            <strong>{{ result.not_counted|length }} of {{ result.lines|length }} lines not counted</strong>, so the
+            real numbers are a bit higher:
+            {% for line in result.not_counted %}{{ line.name or line.text }}{% if not loop.last %}, {% endif %}{% endfor %}.
+         </div>
+         {% endif %}
+         <p class="small text-muted">An estimate from USDA FoodData Central, worked out from the ingredient list as
+            written: raw amounts, nothing for &ldquo;to taste&rdquo;.
+            {% if can_fix %}Fix a wrong food once and every recipe that names it the same way is counted with it.
+            {% else %}Family members who are logged in can fix how a line is counted.{% endif %}</p>
+      </div>
+   </div>
+
+   <h2 class="h5 mt-2" id="lines">How each line was counted</h2>
+   <table class="table table-sm nutrition-lines small">
+      <thead><tr><th>Ingredient line</th><th>Counted as</th><th class="text-right">Grams</th>
+         <th class="text-right">Calories</th>{% if can_fix %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for line in result.not_counted + (result.lines|selectattr('counted')|list) %}
+         <tr class="{% if not line.counted %}not-counted{% endif %}">
+            <td>{{ line.text }}</td>
+            <td class="food">
+               {% if line.counted %}{{ line.food }}
+               {% else %}<em>Not counted: {{ line.reason }}</em>{% if line.food %}<br>{{ line.food }}{% endif %}
+               {% endif %}
+            </td>
+            <td class="text-right">{% if line.grams is not none %}{{ "{:,.0f}".format(line.grams) }}{% endif %}</td>
+            <td class="text-right">{% if line.kcal is not none %}{{ "{:,.0f}".format(line.kcal) }}{% endif %}</td>
+            {% if can_fix %}
+            <td class="text-nowrap">
+               {% if line.weight_unit %}
+                  <button type="button" class="link-btn" data-weight data-fdc="{{ line.fdc_id }}"
+                          data-unit="{{ line.weight_unit }}" data-name="{{ line.name }}"
+                          data-food="{{ line.food }}">Set weight</button><br>
+               {% endif %}
+               {% if line.name %}
+                  <button type="button" class="link-btn" data-change data-name="{{ line.name }}">
+                     {% if line.fdc_id %}Change{% else %}Choose food{% endif %}</button>
+               {% endif %}
+            </td>
+            {% endif %}
+         </tr>
+      {% endfor %}
+      </tbody>
+   </table>
+</div>
+
+{% if can_fix %}
+<!-- Change the food for an ingredient name, for every recipe -->
+<div class="dialog-back" id="food-dialog" role="dialog" aria-modal="true" aria-labelledby="food-title">
+   <div class="dialog">
+      <h2 class="h5" id="food-title">Change the food for &ldquo;<span class="fix-name"></span>&rdquo;</h2>
+      <form class="d-flex mb-2" id="food-search">
+         <input id="food-query" class="form-control form-control-sm mr-2" placeholder="Search USDA foods, e.g. all purpose flour"
+                aria-label="Search USDA foods">
+         <button class="btn btn-sm btn-outline-secondary">Search</button>
+      </form>
+      <form method="post" action="{{ url_for('nutrition_fix_food') }}">
+         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+         <input type="hidden" name="recipe_id" value="{{ recipe.uuid }}">
+         <input type="hidden" name="name" class="fix-name-field">
+         <div class="food-results small mb-3" id="food-results"></div>
+         <p class="small text-muted">Every recipe whose line names &ldquo;<span class="fix-name"></span>&rdquo; will
+            use the food you pick.</p>
+         <div class="text-right">
+            <button type="button" class="btn btn-sm btn-outline-secondary mr-2" data-close>Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary" id="food-use" disabled>Use for every recipe</button>
+         </div>
+      </form>
+   </div>
+</div>
+
+<!-- Grams in one unit of a food, for every recipe -->
+<div class="dialog-back" id="weight-dialog" role="dialog" aria-modal="true" aria-labelledby="weight-title">
+   <div class="dialog">
+      <form method="post" action="{{ url_for('nutrition_fix_size') }}">
+         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+         <input type="hidden" name="recipe_id" value="{{ recipe.uuid }}">
+         <input type="hidden" name="fdc_id" id="weight-fdc">
+         <input type="hidden" name="unit" id="weight-unit">
+         <h2 class="h5" id="weight-title">How much does <span class="weight-what"></span> weigh?</h2>
+         <p class="small"><span id="weight-food"></span> has no weight for this in USDA's data.</p>
+         <div class="form-inline mb-2"><span class="weight-what-cap"></span> =
+            <input name="grams" id="weight-grams" type="number" min="0.1" step="any" required
+                   class="form-control form-control-sm mx-2" style="width: 6rem" aria-label="Grams"> g</div>
+         <p class="small text-muted">Tip: a label's net weight (21 oz = 595 g). Saved for every recipe that uses
+            this food this way.</p>
+         <div class="text-right">
+            <button type="button" class="btn btn-sm btn-outline-secondary mr-2" data-close>Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Save weight</button>
+         </div>
+      </form>
+   </div>
+</div>
+{% endif %}
+
+<script>
+   // Servings: divide the whole-recipe totals on the page (nothing is saved)
+   (function () {
+      var totals = {{ result.totals|tojson }};
+      var box = document.getElementById("servings");
+      function show(n) {
+         document.querySelectorAll("[data-key]").forEach(function (cell) {
+            var value = totals[cell.dataset.key] / n, unit = cell.dataset.unit, text;
+            if (unit === "" || unit === "mg" || value >= 10) text = Math.round(value).toLocaleString();
+            else text = value.toFixed(1);
+            cell.textContent = unit ? text + " " + unit : text;
+         });
+         document.getElementById("per-label").textContent = n === 1
+            ? "Whole recipe." : "Per serving, the recipe divided into " + n + ".";
+      }
+      box.addEventListener("input", function () {
+         var n = Number(box.value);
+         if (n > 0) show(n);
+      });
+   })();
+
+   {% if can_fix %}
+   // Fix dialogs: Change (search USDA foods) and Set weight
+   (function () {
+      function open(id) { document.getElementById(id).classList.add("on"); }
+      function closeAll() {
+         document.querySelectorAll(".dialog-back").forEach(function (d) { d.classList.remove("on"); });
+      }
+      document.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", closeAll); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+
+      var results = document.getElementById("food-results");
+      var useButton = document.getElementById("food-use");
+      function search() {
+         var query = document.getElementById("food-query").value.trim();
+         useButton.disabled = true;
+         if (!query) { results.innerHTML = ""; return; }
+         results.textContent = "Searching...";
+         fetch({{ url_for('nutrition_search')|tojson }} + "?q=" + encodeURIComponent(query),
+               {credentials: "same-origin"})
+            .then(function (r) { return r.json(); })
+            .then(function (foods) {
+               results.innerHTML = "";
+               if (!foods.length) {
+                  results.innerHTML = '<p class="text-muted mb-0">No foods found. Try fewer or other words.</p>';
+                  return;
+               }
+               foods.forEach(function (food) {
+                  var label = document.createElement("label");
+                  var radio = document.createElement("input");
+                  radio.type = "radio"; radio.name = "fdc_id"; radio.value = food.fdc_id;
+                  radio.addEventListener("change", function () { useButton.disabled = false; });
+                  var name = document.createElement("span");
+                  name.append(radio, " " + food.description);
+                  var kcal = document.createElement("span");
+                  kcal.className = "kcal";
+                  kcal.textContent = food.kcal === null ? "" : Math.round(food.kcal) + " cal / 100 g";
+                  label.append(name, kcal);
+                  results.append(label);
+               });
+            })
+            .catch(function () { results.textContent = "The search didn't work - try again."; });
+      }
+      document.getElementById("food-search").addEventListener("submit", function (e) {
+         e.preventDefault(); search();
+      });
+      document.querySelectorAll("[data-change]").forEach(function (button) {
+         button.addEventListener("click", function () {
+            var name = button.dataset.name;
+            document.querySelectorAll(".fix-name").forEach(function (el) { el.textContent = name; });
+            document.querySelector(".fix-name-field").value = name;
+            document.getElementById("food-query").value = name;
+            open("food-dialog");
+            search();
+            document.getElementById("food-query").focus();
+         });
+      });
+
+      document.querySelectorAll("[data-weight]").forEach(function (button) {
+         button.addEventListener("click", function () {
+            var unit = button.dataset.unit;
+            var what = unit === "count" ? "one " + button.dataset.name : "1 " + unit;
+            document.querySelector(".weight-what").textContent = what;
+            document.querySelector(".weight-what-cap").textContent = what.charAt(0).toUpperCase() + what.slice(1);
+            document.getElementById("weight-food").textContent = button.dataset.food;
+            document.getElementById("weight-fdc").value = button.dataset.fdc;
+            document.getElementById("weight-unit").value = unit;
+            document.getElementById("weight-grams").value = "";
+            open("weight-dialog");
+            document.getElementById("weight-grams").focus();
+         });
+      });
+   })();
+   {% endif %}
+</script>
+{% endblock %}
