@@ -11,8 +11,8 @@ from datetime import datetime, timedelta
 
 from flask import Flask, flash, g, render_template, url_for, request, redirect, session, send_file, send_from_directory
 
-from helpers import (categories, cookbook, db_setup, export, recipe_history, recipe_images, recipe_lines,
-                     request_db, scaling, site_settings, tags)
+from helpers import (categories, cookbook, db_setup, export, ingredient_lines, recipe_history, recipe_images,
+                     recipe_lines, request_db, scaling, site_settings, tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
 from helpers.jinja_functions import get_user_name
 from helpers.recipe_db import RecipeDB
@@ -633,6 +633,8 @@ def save_recipe():
     # Section headings: the editor's heading button sends a flag per line
     ingredients = recipe_lines.from_form(request.form.getlist('ingred[]'),
                                          request.form.getlist('ingred_heading[]'))
+    # One spelling for fractions, units and "to taste"
+    ingredients = ingredient_lines.standardize_all(ingredients)
     instructions = recipe_lines.from_form(request.form.getlist('directions[]'),
                                           request.form.getlist('directions_heading[]'))
 
