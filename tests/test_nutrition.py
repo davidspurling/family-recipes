@@ -134,7 +134,7 @@ def test_site_setting_turns_it_off(client, db, usda_file):
     assert client.get(f"/nutrition?recipe_id={CAKE}").status_code == 302
 
 
-def test_unknown_recipe(client, usda_file):
+def test_unknown_recipe(client, no_usda_file):
     assert client.get("/nutrition?recipe_id=nope").status_code == 302
     assert "Recipe not found" in flashes(client)
 
