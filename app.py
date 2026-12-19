@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 
 from flask import Flask, flash, g, render_template, url_for, request, redirect, session, send_file, send_from_directory
 
-from helpers import (categories, cookbook, db_setup, export, recipe_history, recipe_images, recipe_lines,
+from helpers import (bots, categories, cookbook, db_setup, export, recipe_history, recipe_images, recipe_lines,
                      request_db, scaling, site_settings, tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
 from helpers.jinja_functions import get_user_name
@@ -81,6 +81,13 @@ def apply_settings():
 
 
 apply_settings()
+
+
+@app.before_request
+def turn_away_bots():
+    # First, so a crawler costs no database or page work (see helpers/bots.py)
+    if request.endpoint != 'robots_txt' and bots.is_bot(request.user_agent.string):
+        return "Crawlers are not allowed here: see /robots.txt\n", 403, {"Content-Type": "text/plain"}
 
 
 @app.before_request
