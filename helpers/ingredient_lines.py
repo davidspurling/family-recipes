@@ -130,6 +130,9 @@ PKG = re.compile(r"\b(?P<word>pkgs?)\b\.?", re.IGNORECASE)
 
 
 def for_parser(line):
-    """The line as the ingredient parser reads it best: "1 pkg bacon" ->
-    "1 package bacon" (the parser doesn't know "pkg")."""
+    """The line as the ingredient parser reads it best: standardized first,
+    since recipes saved before standardizing may still say "6 Tbls" or
+    "2 T", which the parser takes as part of the food's name; then
+    "1 pkg bacon" -> "1 package bacon" (the parser doesn't know "pkg")."""
+    line = standardize(line)
     return PKG.sub(lambda match: "packages" if match.group("word").lower() == "pkgs" else "package", line)

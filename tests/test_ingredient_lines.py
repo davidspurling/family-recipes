@@ -108,3 +108,15 @@ def test_saving_a_recipe_standardizes_ingredients_only(client, db):
 ])
 def test_for_parser_spells_out_pkg(line, parser_line):
     assert ingredient_lines.for_parser(line) == parser_line
+
+
+@pytest.mark.parametrize("line, parser_line", [
+    ("6 Tbls lemon juice", "6 Tbsp lemon juice"),
+    ("6 Tbls. fresh lemon juice", "6 Tbsp fresh lemon juice"),
+    ("2 T butter", "2 Tbsp butter"),
+    ("1½ c sugar", "1 1/2 cups sugar"),
+    ("2 package yeast", "2 packages yeast"),
+])
+def test_for_parser_standardizes_old_lines(line, parser_line):
+    # Recipes saved before standardizing still have these spellings
+    assert ingredient_lines.for_parser(line) == parser_line
