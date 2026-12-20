@@ -46,12 +46,17 @@
          </div></div>
       </div>
       <div class="col-md-7">
+         {% set measured_count = result.lines|length - result.not_measured|length %}
          {% if result.not_counted %}
          <div class="alert alert-warning small">
-            <strong>{{ result.not_counted|length }} of {{ result.lines|length }} lines not counted</strong>, so the
+            <strong>{{ result.not_counted|length }} of {{ measured_count }} lines not counted</strong>, so the
             real numbers are a bit higher:
             {% for line in result.not_counted %}{{ line.name or line.text }}{% if not loop.last %}, {% endif %}{% endfor %}.
          </div>
+         {% endif %}
+         {% if result.not_measured %}
+         <p class="small text-muted">Not measured (no amount, or not a food):
+            {% for line in result.not_measured %}{{ line.name or line.text }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
          {% endif %}
          <p class="small text-muted">An estimate from USDA FoodData Central, worked out from the ingredient list as
             written: raw amounts, nothing for &ldquo;to taste&rdquo;.
@@ -79,7 +84,8 @@
             the numbers from its Nutrition Facts label. Lines are then counted by weight or by the label's
             serving (&ldquo;2 tbsp&rdquo; also counts cups and teaspoons; &ldquo;1 packet&rdquo; counts
             packets).</li>
-         <li>&ldquo;No amount&rdquo; lines (&ldquo;salt to taste&rdquo;) can't be counted; leave them.</li>
+         <li>Lines with no amount (&ldquo;salt to taste&rdquo;) and kitchen supplies (parchment paper) are
+            listed as &ldquo;not measured&rdquo; and left out of the count; leave them.</li>
       </ul>
    </details>
    {% endif %}
@@ -87,12 +93,13 @@
       <thead><tr><th>Ingredient line</th><th>Counted as</th><th class="text-right">Grams</th>
          <th class="text-right">Calories</th>{% if can_fix %}<th></th>{% endif %}</tr></thead>
       <tbody>
-      {% for line in result.not_counted + (result.lines|selectattr('counted')|list) %}
-         <tr class="{% if not line.counted %}not-counted{% endif %}">
+      {% for line in result.not_counted + result.not_measured + (result.lines|selectattr('counted')|list) %}
+         <tr class="{% if not line.measured %}not-measured{% elif not line.counted %}not-counted{% endif %}">
             <td>{{ line.text }}</td>
             <td class="food">
                {% if line.counted %}{{ line.food }}{% if line.label %} <span class="label-note">(from its
                   label)</span>{% endif %}
+               {% elif not line.measured %}<em>Not measured: {{ line.reason }}</em>
                {% else %}<em>Not counted: {{ line.reason }}</em>{% if line.food %}<br>{{ line.food }}{% endif %}
                {% endif %}
             </td>
@@ -105,7 +112,7 @@
                           data-unit="{{ line.weight_unit }}" data-name="{{ line.name }}"
                           data-food="{{ line.food }}">Set weight</button><br>
                {% endif %}
-               {% if line.name %}
+               {% if line.name and line.measured %}
                   <button type="button" class="link-btn" data-change data-name="{{ line.name }}">
                      {% if line.fdc_id or line.label %}Change{% else %}Choose food{% endif %}</button><br>
                   <button type="button" class="link-btn" data-label data-name="{{ line.name }}">

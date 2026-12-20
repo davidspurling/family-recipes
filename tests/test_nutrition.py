@@ -158,6 +158,26 @@ def test_estimate_counts_what_it_can(client, db, usda_file):
 
 
 @needs_nutrition
+def test_no_amount_and_supplies_are_not_measured(client, db, usda_file):
+    db.execute("UPDATE recipe_tbl SET recipe_json = json_set(recipe_json, '$.recipeIngredient', "
+               "json('[\"2 carrots\", \"salt (and pepper), to taste\", \"1 sheet parchment paper\", "
+               "\"1 whole chicken\"]')) WHERE recipe_id = ?", (SOUP,))
+    db.commit()
+    con = sqlite3.connect(config.DB_PATH)
+    result = nutrition.estimate(get_recipe(db, SOUP), con)
+    con.close()
+    assert [line["text"] for line in result["not_measured"]] == ["salt (and pepper), to taste",
+                                                               "1 sheet parchment paper"]
+    assert [line["reason"] for line in result["not_measured"]] == [nutrition.NO_AMOUNT, nutrition.NOT_FOOD]
+    assert [line["text"] for line in result["not_counted"]] == ["1 whole chicken"]
+    login_as(client, ALICE)
+    text = page(client, SOUP)
+    assert "1 of 2 lines not counted" in text
+    assert "Not measured (no amount, or not a food)" in text
+    assert "Not measured: not a food" in text
+
+
+@needs_nutrition
 def test_page_for_visitors(client, usda_file):
     text = page(client)
     assert "Nutrition estimate" in text

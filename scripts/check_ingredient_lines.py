@@ -37,8 +37,6 @@ import config  # noqa: E402
 from helpers import db_setup, line_check, nutrition  # noqa: E402
 
 LAST_CHECK_FILE = "ingredient_check_last.txt"
-# Not-counted reasons left out of the report: nothing to fix ("salt, to taste")
-EXPECTED_REASONS = ("no amount",)
 
 
 def last_check(out_dir):
@@ -87,9 +85,9 @@ def check(con, since, with_nutrition):
         for line, problem in line_check.problems(recipe.get("recipeIngredient") or []):
             flagged.append((recipe, line, problem))
         if with_nutrition:
+            # "Not measured" lines (no amount, not a food) have nothing to fix
             for line in nutrition.estimate(recipe, fixes_con)["not_counted"]:
-                if line["reason"] not in EXPECTED_REASONS:
-                    not_counted.append((recipe, line["text"], line["reason"], line["food"]))
+                not_counted.append((recipe, line["text"], line["reason"], line["food"]))
     return checked, flagged, not_counted
 
 

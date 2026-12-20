@@ -60,6 +60,14 @@ MAX_NAME = 100
 MAX_KCAL_PER_GRAM = 9
 
 NO_NAME = "no ingredient name"
+# Lines the estimate doesn't try to weigh: they're listed as "not measured"
+# and left out of the "not counted" count. A line with no amount ("salt, to
+# taste") has nothing to weigh; kitchen supplies aren't food.
+NO_AMOUNT = "no amount"
+NOT_FOOD = "not a food"
+NOT_FOOD_WORDS = ("parchment paper", "wax paper", "waxed paper", "aluminum foil", "plastic wrap",
+                  "thermometer", "cupcake liner", "baking cup", "oven bag", "turkey bag", "oven safe bag",
+                  "toothpick", "skewer")
 # Words of a search used (more would make the fewer-words retry slow)
 MAX_SEARCH_WORDS = 6
 MAX_GRAMS = 100000
@@ -131,7 +139,9 @@ def estimate(recipe, con):
     """The recipe's estimate for the nutrition page.
 
     Returns {"totals": {key: whole-recipe amount}, "lines": [...],
-    "not_counted": [line, ...]}. Each line is a dict: text, counted,
+    "not_counted": [line, ...], "not_measured": [line, ...]}. Lines with
+    no amount or that aren't food are "not measured" (measured False), and
+    not in "not_counted". Each line is a dict: text, counted, measured,
     reason, food (USDA description), grams, kcal, name (the ingredient
     name fixes are saved under), fdc_id, label (True when the food was
     typed in from its label), and weight_unit (the unit a "Set weight" fix
@@ -155,15 +165,22 @@ def estimate(recipe, con):
             if item is None:
                 lines.append(line_dict(entry["text"], reason=NO_NAME))
                 continue
+            name = item.name.strip(" .").lower()
+            if is_not_food(name):
+                lines.append(not_measured(line_dict(entry["text"], reason=NOT_FOOD, name=name)))
+                continue
+            if item.quantity is None:
+                lines.append(not_measured(line_dict(entry["text"], reason=NO_AMOUNT, name=name)))
+                continue
             try:
                 result = analyze_line(item, db, overrides)
             except ValueError as e:
                 # A fix naming a food the USDA file no longer has (e.g. after
                 # a new USDA release): this line can't be counted, the rest can
-                line = line_dict(entry["text"], reason=str(e), name=item.name.strip(" .").lower())
+                line = line_dict(entry["text"], reason=str(e), name=name)
                 lines.append(line)
                 continue
-            line = line_dict(entry["text"], reason=result.reason, name=item.name.strip(" .").lower(),
+            line = line_dict(entry["text"], reason=result.reason, name=name,
                              fdc_id=result.fdc_id, food=result.description)
             line["label"] = result.custom is not None
             if result.counted:
@@ -179,11 +196,26 @@ def estimate(recipe, con):
     finally:
         db.close()
     return {"totals": totals, "lines": lines,
-            "not_counted": [line for line in lines if not line["counted"]]}
+            "not_counted": [line for line in lines if line["measured"] and not line["counted"]],
+            "not_measured": [line for line in lines if not line["measured"]]}
+
+
+def is_not_food(name):
+    """True if the ingredient name is a kitchen supply, such as parchment paper."""
+    for words in NOT_FOOD_WORDS:
+        if words in name:
+            return True
+    return False
+
+
+def not_measured(line):
+    """The line dict marked as not measured."""
+    line["measured"] = False
+    return line
 
 
 def line_dict(text, reason=None, name=None, fdc_id=None, food=None):
-    return {"text": text, "counted": False, "reason": reason, "name": name, "fdc_id": fdc_id,
+    return {"text": text, "counted": False, "measured": True, "reason": reason, "name": name, "fdc_id": fdc_id,
             "food": food, "grams": None, "kcal": None, "weight_unit": None, "label": False}
 
 
