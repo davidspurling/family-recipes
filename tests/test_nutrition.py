@@ -383,3 +383,33 @@ def test_label_fix_needs_login_and_csrf(client, db, usda_file):
     save_label(client, csrf_token="wrong")
     assert label_count(db) == 0
     assert "Add from label" not in page(client.application.test_client())      # visitors can't fix
+
+
+# ---------------------------------------------------------------- serving size
+@needs_nutrition
+def test_page_shows_serving_size(client, db, usda_file):
+    # Soup: 2 carrots = 122 g, less 5% simmered off = 116 g; the chicken isn't counted
+    text = page(client, SOUP)
+    assert "Whole recipe:" in text
+    assert "About 120 g, roughly \u00bd cup" in text
+    assert "1 line not\n" in text or "1 line not " in text
+    assert "Cups assume about 245 g a cup" in text
+    assert "About 5% taken off for water that" in text and "simmering cooks off" in text
+
+    # Cake: 2 cups flour = 250 g, less 10% baked = 225 g, in 4; cocoa has no weight; no cups for desserts
+    db.execute("UPDATE recipe_tbl SET recipe_json = json_set(recipe_json, '$.recipeYield', '4') "
+               "WHERE recipe_id = ?", (CAKE,))
+    db.commit()
+    text = page(client)
+    assert "Serving\n" in text or "Serving size:" in text
+    assert "About 55 g<" in text
+    assert "About 10% taken off" in text and "baking dries out" in text
+    assert "Cups assume" not in text
+
+
+@needs_nutrition
+def test_no_serving_size_when_nothing_is_weighed(client, db, usda_file):
+    db.execute("UPDATE recipe_tbl SET recipe_json = json_set(recipe_json, '$.recipeIngredient', "
+               "json('[\"1 whole chicken\"]')) WHERE recipe_id = ?", (SOUP,))
+    db.commit()
+    assert 'id="size-text"' not in page(client, SOUP)

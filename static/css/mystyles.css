@@ -315,6 +315,7 @@ h2 > .fa-solid, h2 > .fa-regular { color: var(--teal); }
 .nutrition-page .servings-box { width: 5.5rem; }
 .nutrition-page .facts td { padding: .3rem .6rem; }
 .nutrition-page .facts tr.big td { font-size: 1.3rem; font-weight: 700; color: var(--brown); }
+.nutrition-page .serving-size { border-top: 1px solid var(--tan); }
 .nutrition-page .facts tr.sub td:first-child { padding-left: 1.6rem; color: var(--gray-text); }
 .nutrition-page .fix-help summary { color: var(--teal); cursor: pointer; }
 .nutrition-lines td { vertical-align: top; }

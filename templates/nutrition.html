@@ -43,6 +43,21 @@
             <p class="small text-muted mt-2 mb-0" id="per-label">
                {% if first_servings == 1 %}Whole recipe.{% else %}Per serving, the recipe divided into
                {{ servings_text }}.{% endif %}</p>
+            {% if weight %}
+            <div class="serving-size mt-3 pt-2">
+               <p class="mb-1"><strong id="size-label">{% if first_servings == 1 %}Whole recipe{% else %}Serving
+                  size{% endif %}:</strong> <span id="size-text">{{ size_text(weight, first_servings) }}</span></p>
+               <p class="small text-muted mb-0">Worked out from the ingredients' weight.
+                  {% for text, factor in weight.cooked %}&ldquo;{{ text }}&rdquo; is counted cooked
+                  ({{ "%g"|format(factor) }} times its dry weight).{% endfor %}
+                  {% if weight.cooking %}About {{ "%g"|format(weight.loss * 100) }}% taken off for water that
+                  {% if weight.cooking == "baked" %}baking dries out{% else %}simmering cooks off{% endif %}
+                  (a typical amount).{% endif %}
+                  {% if weight.missing %}{{ weight.missing }} line{% if weight.missing > 1 %}s{% endif %} not
+                  counted, so the real size is a bit bigger.{% endif %}
+                  {% if weight.grams_per_cup %}Cups assume about {{ weight.grams_per_cup }} g a cup.{% endif %}</p>
+            </div>
+            {% endif %}
          </div></div>
       </div>
       <div class="col-md-7">
@@ -235,6 +250,35 @@
          });
          document.getElementById("per-label").textContent = n === 1
             ? "Whole recipe." : "Per serving, the recipe divided into " + n + ".";
+         showSize(n);
+      }
+
+      // Serving size: the same rounding as helpers/serving_size.py
+      var weight = {{ weight|tojson }};
+      var FRACTIONS = ["", "\u00bc", "\u00bd", "\u00be"];
+      function gramsText(grams) {
+         var rounded;
+         if (grams < 10) rounded = Math.max(1, Math.round(grams));
+         else if (grams < 100) rounded = 5 * Math.round(grams / 5);
+         else rounded = 10 * Math.round(grams / 10);
+         return rounded.toLocaleString("en-US") + " g";
+      }
+      function cupsText(cups) {
+         var quarters = Math.round(cups * 4);
+         if (quarters < 1) return Math.max(1, Math.round(cups * 16)) + " tbsp";
+         var whole = Math.floor(quarters / 4), part = quarters % 4, amount;
+         if (whole === 0) amount = FRACTIONS[part];
+         else if (part === 0) amount = String(whole);
+         else amount = whole + " " + FRACTIONS[part];
+         return amount + (quarters <= 4 ? " cup" : " cups");
+      }
+      function showSize(n) {
+         if (!weight) return;
+         var grams = weight.grams / n;
+         var text = "About " + gramsText(grams);
+         if (weight.grams_per_cup) text += ", roughly " + cupsText(grams / weight.grams_per_cup);
+         document.getElementById("size-text").textContent = text;
+         document.getElementById("size-label").textContent = n === 1 ? "Whole recipe:" : "Serving size:";
       }
       box.addEventListener("input", function () {
          var n = Number(box.value);

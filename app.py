@@ -14,7 +14,7 @@ from flask import (Flask, flash, g, jsonify, render_template, url_for, request, 
 
 from helpers import (bots, categories, cookbook, db_setup, export, grocery_links, ingredient_lines, line_check,
                      nutrition, ourgroceries, recipe_history, recipe_images, recipe_lines, request_db, scaling,
-                     servings, site_settings, tags)
+                     serving_size, servings, site_settings, tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
 from helpers.jinja_functions import get_user_name
 from helpers.recipe_db import RecipeDB
@@ -1099,6 +1099,8 @@ def nutrition_page():
                            label_fields=nutrition.LABEL_FIELDS, labels=labels,
                            stored_servings=servings.number(recipe_json.get('recipeYield')),
                            servings_as_text=servings.as_text,
+                           weight=serving_size.whole_recipe(recipe_json, result),
+                           size_text=serving_size.size_text,
                            can_fix=can_fix)
 
 
