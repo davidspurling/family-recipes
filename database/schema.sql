@@ -82,6 +82,19 @@ CREATE TABLE IF NOT EXISTS users(
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_user_email ON users (user_email);
 
+-- Each person's link to OurGroceries (helpers/grocery_links.py): the
+-- sign-in cookie and team id OurGroceries gave back, never the password,
+-- and the shopping list ticked ingredients go to. --
+CREATE TABLE IF NOT EXISTS grocery_link_tbl(
+   user_email TEXT NOT NULL PRIMARY KEY,
+   og_email TEXT NOT NULL,
+   auth TEXT NOT NULL,
+   team_id TEXT NOT NULL,
+   list_id TEXT,
+   list_name TEXT,
+   linked_at TEXT NOT NULL
+);
+
 -- Failed logins, used to pause an account after repeated wrong passwords --
 CREATE TABLE IF NOT EXISTS login_failures(
    user_email TEXT NOT NULL,

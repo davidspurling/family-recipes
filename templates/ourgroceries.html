@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+   <div class="container">
+      <div class="row justify-content-center">
+         <div class="col-md-6">
+            <div class="card">
+               <div class="card-body">
+                  <h1 class="card-title h4"><i class="fa-solid fa-cart-plus"></i> OurGroceries</h1>
+                  <p>Link your OurGroceries account and pick a shopping list. On a recipe, tick the
+                     ingredients you need and press <b>Add ticked</b>: they go straight to that list.</p>
+
+                  {% if not link or signed_out %}
+                     {% if signed_out %}
+                     <div class="alert alert-warning">OurGroceries has signed this site out of
+                        {{ link.og_email }}. Sign in again to keep using it.</div>
+                     {% endif %}
+                     <form method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="link">
+                        <div class="form-group">
+                           <label for="og_email">OurGroceries email</label>
+                           <input id="og_email" name="og_email" type="email" class="form-control" required
+                                  autocomplete="off" value="{% if link %}{{ link.og_email }}{% endif %}">
+                        </div>
+                        <div class="form-group">
+                           <label for="og_password">OurGroceries password</label>
+                           <input id="og_password" name="og_password" type="password" class="form-control" required
+                                  autocomplete="off">
+                           <small class="form-text text-muted">Used once to sign in to OurGroceries, never saved.
+                              The site keeps only the sign-in OurGroceries gives back.</small>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Link OurGroceries</button>
+                     </form>
+                  {% else %}
+                     <p>Linked to <b>{{ link.og_email }}</b>.</p>
+
+                     {% if problem %}
+                     <div class="alert alert-danger">{{ problem }}</div>
+                     {% elif not lists %}
+                     <div class="alert alert-info">You have no shopping lists in OurGroceries yet. Make one in the
+                        app, then come back here.</div>
+                     {% else %}
+                     <form method="post" class="mb-3">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="choose_list">
+                        <div class="form-group">
+                           <label for="list_id">Ticked ingredients go to</label>
+                           <select id="list_id" name="list_id" class="form-control">
+                              {% if not link.list_id %}<option value="">Pick a list</option>{% endif %}
+                              {% for item in lists %}
+                              <option value="{{ item.id }}" {% if item.id == link.list_id %}selected{% endif %}>{{ item.name }}</option>
+                              {% endfor %}
+                           </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save</button>
+                     </form>
+                     {% endif %}
+
+                     <form method="post" onsubmit="return confirm('Unlink OurGroceries?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="unlink">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Unlink</button>
+                     </form>
+                  {% endif %}
+               </div>
+            </div>
+         </div>
+      </div>
+   </div>
+{% endblock %}

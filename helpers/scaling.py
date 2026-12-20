@@ -156,6 +156,22 @@ def parse_line(text):
         return parse(ingredient_lines.for_parser(text))
 
 
+def ingredient_name(text):
+    """Just the ingredient ("1 (15 oz) can black beans, drained" -> "black
+    beans"), for a shopping list. The line as it is when the parser isn't
+    installed, finds no name, or fails."""
+    if not available():
+        return text
+    try:
+        name = parse_line(text).name
+    except Exception:
+        log.warning("Couldn't read the ingredient name in %r", text, exc_info=True)
+        return text
+    if not name or not name.strip():
+        return text
+    return name.strip()
+
+
 def recipe_notes(factor_key, baked):
     """Notes for the whole recipe at this scale (cooking time, pan size,
     directions unchanged), each with its icon."""

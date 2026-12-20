@@ -57,6 +57,12 @@ so the code favors being easy to read and change over being clever.
   match once for every recipe (needs
   [recipe-nutrition](https://github.com/davidspurling/recipe-nutrition) and
   its USDA food file, set with `RECIPE_NUTRITION_DB`)
+- Send ingredients to [OurGroceries](https://www.ourgroceries.com/): each
+  person links their account and picks a shopping list (account menu >
+  OurGroceries), then ticks ingredients on a recipe and presses "Add ticked".
+  OurGroceries has no public API, so this uses the same requests as their
+  web site and may need fixing if they change it. The site keeps the
+  sign-in OurGroceries gives back, never the OurGroceries password.
 
 **Adding recipes**
 - Type them in, or import from a recipe website by pasting its address
@@ -291,7 +297,7 @@ Each kind of file has one home:
 | `app.py` | Every page and action |
 | `config.py` | Settings and where data is kept |
 | `run.sh`, `server.env.example` | Starting the site on a server, and that server's own settings (copied to `server.env`, not in git) |
-| `helpers/` | Everything else the site does, one module per subject: recipes and their history, pictures of original recipes, users, tags, categories, site settings, importing, the printable cookbook, the download-everything ZIP |
+| `helpers/` | Everything else the site does, one module per subject: recipes and their history, pictures of original recipes, users, tags, categories, site settings, importing, the printable cookbook, the download-everything ZIP, OurGroceries |
 | `templates/` | Pages (one per page, named like its address: `/tags` is `tags.html`) |
 | `static/` | Styles, scripts and icons; `css/colors.css` is the one set of colors the web pages, printed recipes, recipe cards and cookbook PDF all use |
 | `cookbook_layout/` | The printable cookbook's layout, styles and font |

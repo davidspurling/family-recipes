@@ -12,9 +12,9 @@ from datetime import datetime, timedelta
 from flask import (Flask, flash, g, jsonify, render_template, url_for, request, redirect, session, send_file,
                    send_from_directory)
 
-from helpers import (bots, categories, cookbook, db_setup, export, ingredient_lines, line_check, nutrition,
-                     recipe_history, recipe_images, recipe_lines, request_db, scaling, servings, site_settings,
-                     tags)
+from helpers import (bots, categories, cookbook, db_setup, export, grocery_links, ingredient_lines, line_check,
+                     nutrition, ourgroceries, recipe_history, recipe_images, recipe_lines, request_db, scaling,
+                     servings, site_settings, tags)
 from helpers.import_recipe import scrape_url, url_is_allowed, BlockedAddressError
 from helpers.jinja_functions import get_user_name
 from helpers.recipe_db import RecipeDB
@@ -843,6 +843,11 @@ def view():
             c['can_edit'] = c['email'].lower() == session['user_email'].lower()
             c['can_delete'] = c['can_edit'] or session.get('user_role') == "admin"
 
+    # Their OurGroceries link (if any), for the "add ticked ingredients" button
+    grocery_link = None
+    if session.get('user_email'):
+        grocery_link = grocery_links.get(request_db.connection(), session['user_email'])
+
     # The view isn't counted here: the page's script reports it (see count_view)
 
     # Who it's from: a family member's name (never their email address)
@@ -882,7 +887,7 @@ def view():
                            scale_mode=scale_mode, scale_notes=scale_notes, scale_factors=scaling.FACTORS,
                            show_nutrition=nutrition_shown(recipe_json),
                            used_tags=used_tags, aval_tags=aval_tags, has_history=has_history,
-                           comments=comments,
+                           comments=comments, grocery_link=grocery_link,
                            images=recipe_images.for_recipe(request_db.connection(), recipe_id))
 
 
@@ -1348,6 +1353,128 @@ def change_password():
 
     flash("Sucessfully changed password", "success")
     return redirect(url_for('logout'))
+
+
+# ---------------------------------------------------------------- OurGroceries
+# Each person can link their OurGroceries account and pick a shopping list;
+# the recipe page then sends the ingredients they tick to that list
+# (helpers/ourgroceries.py talks to OurGroceries, helpers/grocery_links.py
+# keeps each person's link)
+MAX_GROCERY_ITEMS = 100
+MAX_GROCERY_ITEM_LENGTH = 200
+
+
+@app.route("/ourgroceries", methods=['GET', 'POST'])
+@login_required
+def ourgroceries_page():
+    con = request_db.connection()
+    user_email = session['user_email']
+    link = grocery_links.get(con, user_email)
+
+    if request.method == 'POST':
+        action = request.form.get('action')
+        if action == 'link':
+            og_email = (request.form.get('og_email') or '').strip()
+            password = request.form.get('og_password') or ''
+            if not og_email or not password:
+                flash("Enter your OurGroceries email and password", "danger")
+                return redirect(url_for('ourgroceries_page'))
+            try:
+                auth, team_id = ourgroceries.sign_in(og_email, password)
+            except ourgroceries.OurGroceriesError as e:
+                flash(str(e), "danger")
+                return redirect(url_for('ourgroceries_page'))
+            grocery_links.save_sign_in(con, user_email, og_email, auth, team_id)
+            log_user_activity("GROCERY", user_email, "linked OurGroceries")
+            flash("Linked to OurGroceries - now pick the list ingredients go to", "success")
+        elif action == 'choose_list' and link:
+            list_id = request.form.get('list_id') or ''
+            # The name comes from OurGroceries, not the form, so it's always right
+            names = {}
+            try:
+                for item in ourgroceries.shopping_lists(link['auth'], link['team_id']):
+                    names[item['id']] = item['name']
+            except ourgroceries.OurGroceriesError as e:
+                flash(str(e), "danger")
+                return redirect(url_for('ourgroceries_page'))
+            if list_id not in names:
+                flash("Pick one of your lists", "danger")
+                return redirect(url_for('ourgroceries_page'))
+            grocery_links.choose_list(con, user_email, list_id, names[list_id])
+            flash(f"Ticked ingredients will go to {names[list_id]}", "success")
+        elif action == 'unlink':
+            grocery_links.remove(con, user_email)
+            log_user_activity("GROCERY", user_email, "unlinked OurGroceries")
+            flash("Unlinked from OurGroceries", "success")
+        return redirect(url_for('ourgroceries_page'))
+
+    # Linked: show their lists to choose from (straight from OurGroceries)
+    lists = []
+    problem = None
+    signed_out = False
+    if link:
+        try:
+            lists = ourgroceries.shopping_lists(link['auth'], link['team_id'])
+        except ourgroceries.SignedOut:
+            signed_out = True
+        except ourgroceries.OurGroceriesError as e:
+            problem = str(e)
+    return render_template('ourgroceries.html', page_title="OurGroceries", link=link, lists=lists,
+                           problem=problem, signed_out=signed_out)
+
+
+@app.route("/ourgroceries/add", methods=['POST'])
+@login_required
+def ourgroceries_add():
+    recipe_id = request.form.get('recipe_id', '')
+    back = url_for('view', recipe_id=recipe_id) + "#ingredients"
+    link = grocery_links.get(request_db.connection(), session['user_email'])
+    if not link or not link['list_id']:
+        flash("Link OurGroceries and pick a list first", "danger")
+        return redirect(url_for('ourgroceries_page'))
+
+    lines = []
+    for text in request.form.getlist('grocery_item'):
+        text = tidy(text)[:MAX_GROCERY_ITEM_LENGTH]
+        if text:
+            lines.append(text)
+    if not lines:
+        flash("Tick the ingredients you want to add first", "warning")
+        return redirect(back)
+    if len(lines) > MAX_GROCERY_ITEMS:
+        flash(f"That's more than {MAX_GROCERY_ITEMS} items - add them in smaller batches", "danger")
+        return redirect(back)
+
+    # Just the ingredient names ("2 cups flour" -> "flour"), each once
+    items = []
+    seen = set()
+    for line in lines:
+        name = scaling.ingredient_name(line)
+        if name.lower() not in seen:
+            seen.add(name.lower())
+            items.append(name)
+
+    # Each item says which recipe it's for
+    recipe_json = RecipeDB(request_db.connection()).get_recipe_by_id(recipe_id)
+    note = ""
+    if recipe_json and recipe_json.get('name'):
+        note = f"For {recipe_json['name']}"
+
+    try:
+        ourgroceries.add_items(link['auth'], link['team_id'], link['list_id'], items, note)
+    except ourgroceries.SignedOut:
+        flash("OurGroceries has signed this site out - link your account again", "danger")
+        return redirect(url_for('ourgroceries_page'))
+    except ourgroceries.OurGroceriesError as e:
+        flash(f"Nothing was added: {e}", "danger")
+        return redirect(back)
+
+    if len(items) == 1:
+        count = "1 item"
+    else:
+        count = f"{len(items)} items"
+    flash(f"Added {count} to {link['list_name']}", "success")
+    return redirect(back)
 
 
 # Tags (Admin menu): add tags, change their colors, delete them

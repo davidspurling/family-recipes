@@ -84,7 +84,11 @@
                      {% if item.heading %}
                         <b class="section-heading">{{ item.text }}</b>
                      {% else %}
+                        {% if grocery_link and grocery_link.list_id %}
+                        <label class="ingredient"><input type="checkbox" name="grocery_item" value="{{ item.text }}" form="groceryForm"> <span>{{ item.text }}</span></label>
+                        {% else %}
                         <label class="ingredient"><input type="checkbox"> <span>{{ item.text }}</span></label>
+                        {% endif %}
                         {# A scaling note: just its icon here (tap or point at it for the words);
                            the words are written once in the notes box below #}
                         {% for note in item.notes %}
@@ -97,6 +101,22 @@
                   </tr>
                {% endfor %}
             </table>
+
+            {# OurGroceries: the ticked ingredients go to the person's chosen list
+               (account menu > OurGroceries) #}
+            {% if grocery_link and grocery_link.list_id %}
+            <form id="groceryForm" method="post" action="{{ url_for('ourgroceries_add') }}" class="hidden-print mb-2">
+               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+               <input type="hidden" name="recipe_id" value="{{ data.uuid }}">
+               <button type="submit" class="btn btn-sm btn-outline-success">
+                  <i class="fa-solid fa-cart-plus"></i> Add ticked to {{ grocery_link.list_name }}</button>
+               <a href="{{ url_for('ourgroceries_page') }}" class="small ml-1">change list</a>
+            </form>
+            {% elif session['user_email'] %}
+            <p class="hidden-print small mb-2">
+               <a href="{{ url_for('ourgroceries_page') }}"><i class="fa-solid fa-cart-plus"></i> Send ingredients to OurGroceries</a>
+            </p>
+            {% endif %}
 
             <!-- Scaling notes: each one once, with its icon as the key -->
             {% if scale_notes %}
