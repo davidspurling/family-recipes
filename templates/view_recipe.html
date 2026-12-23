@@ -323,22 +323,65 @@
 
          // Scaling note icons show their words when tapped or pointed at
          // (Bootstrap's scripts load deferred, so wait for them)
-         document.addEventListener("DOMContentLoaded", function () {
-            if (window.jQuery && jQuery.fn.tooltip) jQuery(".note-icon").tooltip();
-         });
+         function noteTooltips(action) {
+            if (window.jQuery && jQuery.fn.tooltip) jQuery(".note-icon").tooltip(action);
+         }
+         document.addEventListener("DOMContentLoaded", function () { noteTooltips(); });
 
-         // Scale and Exact/Smart buttons swap this page for the scaled one
-         // instead of adding a page to the browser's history, so Back leaves
-         // the recipe in one step. A Ctrl/Cmd/Shift or middle click still
+         // Scale and Exact/Smart buttons fetch the scaled page and swap in its
+         // ingredients. The page itself must not reload: that would drop the
+         // "Keep screen on" lock, and iPhones only give it back after a tap.
+         // The address is replaced, not added to the browser's history, so Back
+         // leaves the recipe in one step. A Ctrl/Cmd/Shift or middle click still
          // opens a new tab or window; without scripts they are plain links.
          {% if can_scale %}
-         document.querySelectorAll(".scale-controls a").forEach(function (link) {
-            link.addEventListener("click", function (event) {
+         (function () {
+            var ingredients = document.getElementById("ingredients");
+            var latestClick = 0;
+
+            async function fetchIngredients(address) {
+               var response = await fetch(address, { credentials: "same-origin" });
+               if (!response.ok) throw new Error("Scaled page: HTTP " + response.status);
+               var page = new DOMParser().parseFromString(await response.text(), "text/html");
+               var scaled = page.getElementById("ingredients");
+               if (!scaled) throw new Error("Scaled page has no ingredients");
+               return scaled.innerHTML;
+            }
+
+            async function showScaled(address) {
+               latestClick += 1;
+               var thisClick = latestClick;
+               var html;
+               ingredients.style.opacity = "0.5";   // the first scaling can take a few seconds
+               try {
+                  html = await fetchIngredients(address);
+               } catch (e) {
+                  // Load the whole page instead, so any problem shows there
+                  if (thisClick === latestClick) location.replace(address);
+                  return;
+               }
+               // Another button was tapped while this one was loading
+               if (thisClick !== latestClick) return;
+
+               noteTooltips("dispose");
+               ingredients.innerHTML = html;
+               ingredients.style.opacity = "";
+               noteTooltips();
+               history.replaceState(null, "", address);
+               // The tapped button was replaced too: keep keyboard users in place
+               var activeButton = ingredients.querySelector(".scale-controls a[aria-current]");
+               if (activeButton) activeButton.focus({ preventScroll: true });
+            }
+
+            // Listens on the column, because the buttons in it get replaced
+            ingredients.addEventListener("click", function (event) {
+               var link = event.target.closest(".scale-controls a");
+               if (!link) return;
                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
                event.preventDefault();
-               location.replace(link.href);
+               showScaled(link.href);
             });
-         });
+         })();
          {% endif %}
 
          // Tap a step to gray it out, so you don't lose your place while cooking

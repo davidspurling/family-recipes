@@ -149,10 +149,32 @@ def test_smart_or_exact_is_remembered(client):
 
 @needs_scaler
 def test_scale_buttons_dont_add_to_browser_history(client):
-    # They swap the page (location.replace), so Back leaves the recipe at once
+    # They replace the address, so Back leaves the recipe at once
     page = client.get(f"/view_recipe?recipe_id={CAKE}").data.decode()
-    assert 'querySelectorAll(".scale-controls a")' in page
-    assert "location.replace(link.href)" in page
+    assert 'history.replaceState(null, "", address)' in page
+    assert "history.pushState" not in page
+
+
+@needs_scaler
+def test_scale_buttons_dont_reload_the_page(client):
+    # A reload drops the "Keep screen on" lock, so only the ingredients column is swapped
+    page = client.get(f"/view_recipe?recipe_id={CAKE}").data.decode()
+    assert "showScaled(link.href)" in page
+    assert "ingredients.innerHTML = html" in page
+
+
+@needs_scaler
+def test_only_the_ingredients_column_changes_with_the_scale(client):
+    # The scale buttons swap nothing else: anything scaled outside that column would go stale
+    def outside_ingredients(address):
+        page = client.get(address).data.decode()
+        before, rest = page.split('id="ingredients"')
+        after = rest.split("<div class='col-sm-8'>")[1]
+        return before, after
+
+    as_written = outside_ingredients(f"/view_recipe?recipe_id={CAKE}")
+    doubled = outside_ingredients(f"/view_recipe?recipe_id={CAKE}&scale=2&mode=smart")
+    assert doubled == as_written
 
 
 def test_no_buttons_without_the_scaler(client, monkeypatch):
