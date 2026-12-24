@@ -21,7 +21,7 @@ recipe-scaler[nlp] @ git+https://github.com/davidspurling/recipe-scaler@v0.1.1
                               # (or its parser) the page shows no buttons.
                               # Its NLTK data is installed separately on the server:
                               # .venv/bin/python -m nltk.downloader -d .venv/nltk_data averaged_perceptron_tagger_eng
-recipe-nutrition @ git+https://github.com/davidspurling/recipe-nutrition@v0.2.1
+recipe-nutrition @ git+https://github.com/davidspurling/recipe-nutrition@v0.2.2
                               # nutrition estimate (the apple button). Optional: without it,
                               # or without its USDA food file (RECIPE_NUTRITION_DB, uploaded
                               # once, not in git), recipe pages have no nutrition button.
